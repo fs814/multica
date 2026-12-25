@@ -8,8 +8,9 @@ import { api } from "@multica/core/api";
 import { useAuthStore } from "@multica/core/auth";
 import { getOrCreateInstallId, utcDay } from "@multica/core/client-usage";
 import { defaultStorage } from "@multica/core/platform";
-import type { LocalRuntimeProbe } from "../../../shared/daemon-types";
+import type { LocalRuntimeProbe, RuntimeProbeSource } from "../../../shared/daemon-types";
 
+const CENTER_RETRY_MS = 30_000;
 const LAST_RUNTIME_PREFIX = "multica_runtime_probe_last_reported";
 
 export function runtimeProbeSignature(probe: LocalRuntimeProbe): string {
@@ -24,9 +25,24 @@ export function runtimeProbeSignature(probe: LocalRuntimeProbe): string {
   });
 }
 
-async function probeRuntimes(client: QueryClient): Promise<LocalRuntimeProbe> {
-  const source = await window.daemonAPI.probeRuntimes();
-  if (source.probeResult !== "registered") return source;
+type RegisteredSource = Extract<RuntimeProbeSource, { probeResult: "registered" }>;
+
+function cachedSummary(client: QueryClient, source: RegisteredSource) {
+  const rows = new Map<string, AgentRuntime[]>();
+  for (const { workspaceId, runtimeIds } of source.registrations) {
+    if (!runtimeIds.length) continue;
+    const query = client.getQueryState(runtimeListOptions(workspaceId).queryKey);
+    // Failed reads may retain stale data. Let the scheduled retry handle them.
+    if (query?.status !== "success" || !query.data) return;
+    rows.set(workspaceId, query.data);
+  }
+  return summarizeRegistrations(source, rows);
+}
+
+async function probeRegistrations(
+  client: QueryClient,
+  source: RegisteredSource,
+): Promise<LocalRuntimeProbe> {
   const active = source.registrations.filter((ws) => ws.runtimeIds.length);
   if (!active.length) return summarizeRegistrations(source, new Map());
 
@@ -58,6 +74,12 @@ export function DesktopClientUsageReporter({ apiUrl }: { apiUrl: string }) {
   const rerun = useRef(false);
   const lastStatusSignal = useRef<string | null>(null);
 
+  const lastCenter = useRef<{
+    source: RegisteredSource;
+    signature: string;
+    retryAt: number;
+  } | null>(null);
+
   const probeAndReport = useCallback(async () => {
     const activeUserID = userIDRef.current;
     if (!activeUserID) return;
@@ -69,13 +91,27 @@ export function DesktopClientUsageReporter({ apiUrl }: { apiUrl: string }) {
     try {
       await window.daemonAPI.setTargetApiUrl(apiUrl);
       const installID = getOrCreateInstallId(defaultStorage);
-      const probe = await probeRuntimes(client);
+      const source = await window.daemonAPI.probeRuntimes();
+      const probe = source.probeResult === "registered"
+        ? await probeRegistrations(client, source)
+        : source;
       if (userIDRef.current !== activeUserID) {
         rerun.current = true;
         return;
       }
       const day = utcDay();
       const signature = runtimeProbeSignature(probe);
+      if (source.probeResult === "registered") {
+        // The WebSocket may reconnect before the first heartbeat. Check again
+        // on the next daemon poll, then slow down if Center still hasn't caught up.
+        let retryAt = Infinity;
+        if (probe.probeResult === "error" || probe.offlineCount > 0) {
+          retryAt = lastCenter.current?.signature === signature ? Date.now() + CENTER_RETRY_MS : 0;
+        }
+        lastCenter.current = { source, signature, retryAt };
+      } else {
+        lastCenter.current = null;
+      }
       const key = `${LAST_RUNTIME_PREFIX}:${activeUserID}:${installID}`;
       if (defaultStorage.getItem(key) === `${day}:${signature}`) return;
 
@@ -118,7 +154,17 @@ export function DesktopClientUsageReporter({ apiUrl }: { apiUrl: string }) {
         status.state === "recovery_paused"
       ) {
         const signal = runtimeStatusSignal(status);
-        if (lastStatusSignal.current === signal) return;
+        if (lastStatusSignal.current === signal) {
+          const last = lastCenter.current;
+          if (!last || inFlight.current) return;
+          if (Date.now() < last.retryAt) {
+            // A refreshed runtime list can resolve the mismatch before the next retry.
+            const cached = cachedSummary(client, last.source);
+            if (!cached || runtimeProbeSignature(cached) === last.signature) return;
+          }
+        } else {
+          lastCenter.current = null;
+        }
         lastStatusSignal.current = signal;
         void probeAndReport();
       }
@@ -129,7 +175,7 @@ export function DesktopClientUsageReporter({ apiUrl }: { apiUrl: string }) {
       unsubscribe();
       window.removeEventListener("focus", onFocus);
     };
-  }, [probeAndReport]);
+  }, [client, probeAndReport]);
 
   return null;
 }
