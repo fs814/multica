@@ -1,3 +1,5 @@
+import type { RuntimeRegistration } from "./runtime-registrations";
+
 export type DaemonState =
   | "running"
   | "stopped"
@@ -62,7 +64,9 @@ export interface DaemonStatus {
   uptime?: string;
   daemonId?: string;
   deviceName?: string;
+  /** Discovered providers, including those that failed registration. */
   agents?: string[];
+  registrations?: RuntimeRegistration[];
   workspaceCount?: number;
   /** Number of claimed/in-flight tasks currently owned by the local daemon. */
   activeTaskCount?: number;
@@ -104,6 +108,12 @@ export interface DaemonPrefs {
   /** macOS menu bar: show active task count beside the icon. Defaults to false. */
   showTrayTaskCount?: boolean;
 }
+
+// Only the authenticated renderer can join running daemon registrations
+// to Center runtime records. The stopped CLI probe is already complete.
+export type RuntimeProbeSource =
+  | LocalRuntimeProbe
+  | { probeResult: "registered"; daemonId: string; registrations: RuntimeRegistration[] };
 
 export type LocalRuntimeProbe =
   | {

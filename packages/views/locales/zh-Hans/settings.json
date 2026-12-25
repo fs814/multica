@@ -1803,7 +1803,7 @@
       "showing_logs": "显示 {{shown}} / {{total}} 行",
       "buffer_full": "（缓冲区已满）",
       "jump_latest": "跳至最新日志",
-      "runtime_count_other": "{{count}} 个运行时",
+      "online_runtimes": "在线运行时：{{value}}",
       "more_repeated": "另有 {{count}} 条\"{{message}}\"——点击展开",
       "collapse_repeated": "收起 {{count}} 条重复日志",
       "no_matching_logs": "没有匹配的日志",

@@ -24,6 +24,7 @@ import {
 } from "@multica/ui/components/ui/dialog";
 import { toast } from "sonner";
 import { useT } from "@multica/views/i18n";
+import { workspaceOnlineCount } from "../platform/runtime-counts";
 import { DaemonPanel } from "./daemon-panel";
 import { reauthenticateDaemon } from "../platform/daemon-reauth";
 import type { DaemonStatus } from "../../../shared/daemon-types";
@@ -41,7 +42,8 @@ export function DaemonRuntimeActions() {
   const [confirmStop, setConfirmStop] = useState(false);
 
   const wsId = useWorkspaceId();
-  const { data: runtimes = [] } = useQuery(runtimeListOptions(wsId));
+  const runtimeQuery = useQuery(runtimeListOptions(wsId));
+  const { data: runtimes = [] } = runtimeQuery;
   const { data: snapshot = [] } = useQuery(agentTaskSnapshotOptions(wsId));
 
   const localRuntimeIds = useMemo(() => {
@@ -53,7 +55,7 @@ export function DaemonRuntimeActions() {
     );
   }, [runtimes, status.daemonId]);
 
-  const runtimeCount = localRuntimeIds.size;
+  const runtimeCount = workspaceOnlineCount(status, wsId, runtimeQuery.isError ? undefined : runtimeQuery.data);
 
   const affectedTasks = useMemo(
     () =>

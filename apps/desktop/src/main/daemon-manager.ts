@@ -21,6 +21,7 @@ import type {
   DaemonTaskPhase,
   DaemonTaskSummary,
   LocalRuntimeProbe,
+  RuntimeProbeSource,
   StorageCleanRequest,
   StorageCleanResponse,
   StorageCleanResult,
@@ -28,6 +29,7 @@ import type {
   StorageReport,
   StorageRevealResult,
 } from "../shared/daemon-types";
+import { connectedRegistrations, parseRuntimeRegistrations } from "../shared/runtime-registrations";
 import { daemonStatusAlive, daemonAcceptsInitialCenter } from "../shared/daemon-types";
 import { ensureManagedCli, managedCliPath } from "./cli-bootstrap";
 import { decideVersionAction } from "./version-decision";
@@ -727,6 +729,7 @@ async function fetchHealth(): Promise<DaemonStatus> {
     daemonId: data.daemon_id,
     deviceName: data.device_name,
     agents: data.agents ?? [],
+    registrations: parseRuntimeRegistrations(data.workspaces),
     workspaceCount: Array.isArray(data.workspaces)
       ? data.workspaces.length
       : 0,
@@ -1224,9 +1227,8 @@ async function reauthenticate(
   return { ok: true };
 }
 
-function successfulRuntimeProbe(
+function offlineRuntimeProbe(
   providers: string[],
-  daemonRunning: boolean,
 ): Extract<LocalRuntimeProbe, { probeResult: "success" }> {
   const providerSummary: Record<string, number> = {};
   for (const rawProvider of providers) {
@@ -1242,15 +1244,18 @@ function successfulRuntimeProbe(
     probeResult: "success",
     runtimeCount,
     providerSummary,
-    onlineCount: daemonRunning ? runtimeCount : 0,
-    offlineCount: daemonRunning ? 0 : runtimeCount,
+    onlineCount: 0,
+    offlineCount: runtimeCount,
   };
 }
 
-async function probeLocalRuntimes(): Promise<LocalRuntimeProbe> {
+async function probeLocalRuntimes(): Promise<RuntimeProbeSource> {
   const health = await fetchHealth();
   if (health.state === "running") {
-    return successfulRuntimeProbe(health.agents ?? [], true);
+    const registrations = connectedRegistrations(health);
+    return registrations && health.daemonId
+      ? { probeResult: "registered", registrations, daemonId: health.daemonId }
+      : { probeResult: "error" };
   }
 
   const bin = await resolveCliBinary();
@@ -1297,7 +1302,7 @@ async function probeLocalRuntimes(): Promise<LocalRuntimeProbe> {
             }
             providers.push(...Array<string>(count as number).fill(provider));
           }
-          const probe = successfulRuntimeProbe(providers, false);
+          const probe = offlineRuntimeProbe(providers);
           resolve(
             probe.runtimeCount === parsed.runtime_count
               ? probe

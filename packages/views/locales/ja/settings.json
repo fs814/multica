@@ -1803,7 +1803,7 @@
       "showing_logs": "{{total}} 行中 {{shown}} 行を表示",
       "buffer_full": "（バッファがいっぱいです）",
       "jump_latest": "最新へ移動",
-      "runtime_count_other": "{{count}} ランタイム",
+      "online_runtimes": "オンラインのランタイム：{{value}}",
       "more_repeated": "ほか {{count}} 件の「{{message}}」— クリックして展開",
       "collapse_repeated": "重複 {{count}} 件を折りたたむ",
       "no_matching_logs": "一致するログがありません",

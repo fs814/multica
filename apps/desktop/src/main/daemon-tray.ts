@@ -6,6 +6,7 @@ import {
   type MessageBoxOptions,
 } from "electron";
 import { join } from "path";
+import { registeredRuntimeCount } from "../shared/runtime-registrations";
 import type { DaemonStatus } from "../shared/daemon-types";
 import {
   daemonTaskToTraySummary,
@@ -19,8 +20,9 @@ import { resolveDialogLocale, type DialogLocale } from "./dialog-locale";
 
 export interface DaemonTrayCopy {
   header: (deviceName?: string) => string;
-  statusRunningActive: (tasks: number, runtimes: number) => string;
-  statusRunningIdle: (runtimes: number) => string;
+  statusRunningActive: (tasks: number) => string;
+  statusRunningIdle: string;
+  registeredRuntimes: (count: number | string) => string;
   statusStopped: string;
   statusStarting: string;
   statusStopping: string;
@@ -66,12 +68,9 @@ export interface DaemonTrayCopy {
 const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   en: {
     header: (device) => (device ? `Local Daemon · ${device}` : "Local Daemon"),
-    statusRunningActive: (tasks, runtimes) =>
-      `Running · ${tasks} active ${tasks === 1 ? "task" : "tasks"}${runtimes > 0 ? ` · ${runtimes} ${runtimes === 1 ? "runtime" : "runtimes"}` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0
-        ? `Running · Idle · ${runtimes} ${runtimes === 1 ? "runtime" : "runtimes"}`
-        : "Running · Idle",
+    statusRunningActive: (tasks) => `Running · ${tasks} active ${tasks === 1 ? "task" : "tasks"}`,
+    statusRunningIdle: "Running · Idle",
+    registeredRuntimes: (count) => `${count} registered ${count === 1 ? "runtime" : "runtimes"}`,
     statusStopped: "Stopped · This device is offline",
     statusStarting: "Starting local daemon…",
     statusStopping: "Stopping local daemon…",
@@ -117,10 +116,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   "zh-Hans": {
     header: (device) => (device ? `本地 Daemon · ${device}` : "本地 Daemon"),
-    statusRunningActive: (tasks, runtimes) =>
-      `运行中 · ${tasks} 个任务进行中${runtimes > 0 ? ` · ${runtimes} 个运行时` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `运行中 · 空闲 · ${runtimes} 个运行时` : "运行中 · 空闲",
+    statusRunningActive: (tasks) => `运行中 · ${tasks} 个任务进行中`,
+    statusRunningIdle: "运行中 · 空闲",
+    registeredRuntimes: (count) => `已注册 ${count} 个运行时`,
     statusStopped: "已停止 · 本机离线",
     statusStarting: "正在启动本地 Daemon…",
     statusStopping: "正在停止本地 Daemon…",
@@ -164,10 +162,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   "zh-Hant": {
     header: (device) => (device ? `本機 Daemon · ${device}` : "本機 Daemon"),
-    statusRunningActive: (tasks, runtimes) =>
-      `執行中 · ${tasks} 個任務進行中${runtimes > 0 ? ` · ${runtimes} 個執行環境` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `執行中 · 閒置 · ${runtimes} 個執行環境` : "執行中 · 閒置",
+    statusRunningActive: (tasks) => `執行中 · ${tasks} 個任務進行中`,
+    statusRunningIdle: "執行中 · 閒置",
+    registeredRuntimes: (count) => `已註冊 ${count} 個執行環境`,
     statusStopped: "已停止 · 本機離線",
     statusStarting: "正在啟動本機 Daemon…",
     statusStopping: "正在停止本機 Daemon…",
@@ -211,10 +208,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   ja: {
     header: (device) => (device ? `ローカル Daemon · ${device}` : "ローカル Daemon"),
-    statusRunningActive: (tasks, runtimes) =>
-      `実行中 · ${tasks} 件のタスク進行中${runtimes > 0 ? ` · ${runtimes} ランタイム` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `実行中 · アイドル · ${runtimes} ランタイム` : "実行中 · アイドル",
+    statusRunningActive: (tasks) => `実行中 · ${tasks} 件のタスク進行中`,
+    statusRunningIdle: "実行中 · アイドル",
+    registeredRuntimes: (count) => `登録済みランタイム ${count} 件`,
     statusStopped: "停止中 · このデバイスはオフライン",
     statusStarting: "ローカル Daemon を起動中…",
     statusStopping: "ローカル Daemon を停止中…",
@@ -258,10 +254,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   ko: {
     header: (device) => (device ? `로컬 Daemon · ${device}` : "로컬 Daemon"),
-    statusRunningActive: (tasks, runtimes) =>
-      `실행 중 · ${tasks}개 작업 진행 중${runtimes > 0 ? ` · ${runtimes}개 런타임` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `실행 중 · 유휴 · ${runtimes}개 런타임` : "실행 중 · 유휴",
+    statusRunningActive: (tasks) => `실행 중 · ${tasks}개 작업 진행 중`,
+    statusRunningIdle: "실행 중 · 유휴",
+    registeredRuntimes: (count) => `등록된 런타임 ${count}개`,
     statusStopped: "중지됨 · 오프라인",
     statusStarting: "로컬 Daemon 시작 중…",
     statusStopping: "로컬 Daemon 중지 중…",
@@ -305,10 +300,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   fr: {
     header: (device) => (device ? `Daemon local · ${device}` : "Daemon local"),
-    statusRunningActive: (tasks, runtimes) =>
-      `En cours · ${tasks} ${tasks === 1 ? "tâche active" : "tâches actives"}${runtimes > 0 ? ` · ${runtimes} ${runtimes === 1 ? "runtime" : "runtimes"}` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `En cours · Inactif · ${runtimes} ${runtimes === 1 ? "runtime" : "runtimes"}` : "En cours · Inactif",
+    statusRunningActive: (tasks) => `En cours · ${tasks} ${tasks === 1 ? "tâche active" : "tâches actives"}`,
+    statusRunningIdle: "En cours · Inactif",
+    registeredRuntimes: (count) => `Runtimes enregistrés : ${count}`,
     statusStopped: "Arrêté · Cet appareil est hors ligne",
     statusStarting: "Démarrage du daemon local…",
     statusStopping: "Arrêt du daemon local…",
@@ -353,10 +347,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   es: {
     header: (device) => (device ? `Daemon local · ${device}` : "Daemon local"),
-    statusRunningActive: (tasks, runtimes) =>
-      `Activo · ${tasks} ${tasks === 1 ? "tarea activa" : "tareas activas"}${runtimes > 0 ? ` · ${runtimes} ${runtimes === 1 ? "entorno" : "entornos"}` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `Activo · Inactivo · ${runtimes} ${runtimes === 1 ? "entorno" : "entornos"}` : "Activo · Inactivo",
+    statusRunningActive: (tasks) => `Activo · ${tasks} ${tasks === 1 ? "tarea activa" : "tareas activas"}`,
+    statusRunningIdle: "Activo · Inactivo",
+    registeredRuntimes: (count) => `Entornos registrados: ${count}`,
     statusStopped: "Detenido · Este dispositivo está desconectado",
     statusStarting: "Iniciando daemon local…",
     statusStopping: "Deteniendo daemon local…",
@@ -401,10 +394,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   ru: {
     header: (device) => (device ? `Локальный Daemon · ${device}` : "Локальный Daemon"),
-    statusRunningActive: (tasks, runtimes) =>
-      `Работает · активных задач: ${tasks}${runtimes > 0 ? ` · рантаймов: ${runtimes}` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `Работает · Простой · рантаймов: ${runtimes}` : "Работает · Простой",
+    statusRunningActive: (tasks) => `Работает · активных задач: ${tasks}`,
+    statusRunningIdle: "Работает · Простой",
+    registeredRuntimes: (count) => `Зарегистрировано рантаймов: ${count}`,
     statusStopped: "Остановлен · Устройство не в сети",
     statusStarting: "Запуск локального Daemon…",
     statusStopping: "Остановка локального Daemon…",
@@ -448,10 +440,9 @@ const DAEMON_TRAY_COPY: Record<DialogLocale, DaemonTrayCopy> = {
   },
   "pt-BR": {
     header: (device) => (device ? `Daemon local · ${device}` : "Daemon local"),
-    statusRunningActive: (tasks, runtimes) =>
-      `Em execução · ${tasks} ${tasks === 1 ? "tarefa ativa" : "tarefas ativas"}${runtimes > 0 ? ` · ${runtimes} ${runtimes === 1 ? "runtime" : "runtimes"}` : ""}`,
-    statusRunningIdle: (runtimes) =>
-      runtimes > 0 ? `Em execução · Ocioso · ${runtimes} ${runtimes === 1 ? "runtime" : "runtimes"}` : "Em execução · Ocioso",
+    statusRunningActive: (tasks) => `Em execução · ${tasks} ${tasks === 1 ? "tarefa ativa" : "tarefas ativas"}`,
+    statusRunningIdle: "Em execução · Ocioso",
+    registeredRuntimes: (count) => `Runtimes registrados: ${count}`,
     statusStopped: "Parado · Este dispositivo está offline",
     statusStarting: "Iniciando daemon local…",
     statusStopping: "Parando daemon local…",
@@ -604,12 +595,11 @@ export function formatDaemonStatusLine(
   activeCount: number,
   copy: DaemonTrayCopy,
 ): string {
-  const runtimeCount = status.agents?.length ?? 0;
   switch (status.state) {
-    case "running":
-      return activeCount > 0
-        ? copy.statusRunningActive(activeCount, runtimeCount)
-        : copy.statusRunningIdle(runtimeCount);
+    case "running": {
+      const activity = activeCount > 0 ? copy.statusRunningActive(activeCount) : copy.statusRunningIdle;
+      return `${activity} · ${copy.registeredRuntimes(registeredRuntimeCount(status) ?? "—")}`;
+    }
     case "stopped":
       return copy.statusStopped;
     case "starting":
@@ -1009,7 +999,7 @@ export function setupDaemonTray(options: {
       state: status.state,
       deviceName: status.deviceName ?? "",
       externallyManaged: status.externallyManaged === true,
-      runtimeCount: status.agents?.length ?? 0,
+      runtimeCount: registeredRuntimeCount(status),
       activeCount,
       unreadInboxCount,
       updateState:

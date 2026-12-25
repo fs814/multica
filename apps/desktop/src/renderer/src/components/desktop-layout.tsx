@@ -8,6 +8,7 @@ import { useSearchStore } from "@multica/core/command-bar";
 import { useModalStore } from "@multica/core/modals";
 import { useV1LayoutOverride } from "@multica/core/navigation";
 import { useIsGuest } from "@multica/core/permissions";
+import { workspaceOnlineCount } from "../platform/runtime-counts";
 import { runtimeListOptions } from "@multica/core/runtimes/queries";
 import { getShortcut, type ShortcutChord } from "@multica/core/shortcuts";
 import { agentListOptions } from "@multica/core/workspace/queries";
@@ -590,9 +591,11 @@ function DesktopTrayTasksBridge({ slug }: { slug: string }) {
 }
 
 function DesktopDaemonLogsDialog({
+  workspaceId,
   open,
   onOpenChange,
 }: {
+  workspaceId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -611,13 +614,18 @@ function DesktopDaemonLogsDialog({
     };
   }, [open]);
 
+  const runtimes = useQuery({
+    ...runtimeListOptions(workspaceId),
+    enabled: open && Boolean(workspaceId),
+  });
+
   if (!open) return null;
   return (
     <DaemonPanel
       open={open}
       onOpenChange={onOpenChange}
       status={status}
-      runtimeCount={status.agents?.length ?? 0}
+      runtimeCount={workspaceOnlineCount(status, workspaceId, runtimes.isError ? undefined : runtimes.data)}
     />
   );
 }
@@ -788,6 +796,7 @@ export function DesktopShell() {
         {slug && <ModalRegistry />}
         {slug && <SearchCommand />}
         <DesktopDaemonLogsDialog
+          workspaceId={activeWorkspace?.id ?? ""}
           open={daemonLogsOpen}
           onOpenChange={setDaemonLogsOpen}
         />

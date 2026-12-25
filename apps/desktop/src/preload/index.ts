@@ -60,7 +60,7 @@ import type {
   CodexHookSetting,
   DaemonPrefs,
   DaemonStatus,
-  LocalRuntimeProbe,
+  RuntimeProbeSource,
   StorageCleanRequest,
   StorageCleanResult,
   StorageFetchResult,
@@ -669,7 +669,7 @@ const daemonAPI = {
     ipcRenderer.invoke("daemon:local-issues:get", id),
   createLocalIssue: (request: import("../shared/local-issue").CreateLocalIssueRequest): Promise<import("../shared/local-issue").LocalIssue> =>
     ipcRenderer.invoke("daemon:local-issues:create", request),
-  probeRuntimes: (): Promise<LocalRuntimeProbe> =>
+  probeRuntimes: (): Promise<RuntimeProbeSource> =>
     ipcRenderer.invoke("daemon:probe-runtimes"),
   getHostName: (): Promise<string> =>
     ipcRenderer.invoke("daemon:get-host-name"),

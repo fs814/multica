@@ -128,6 +128,7 @@ describe("Desktop daemon localization with real zh-Hans resources", () => {
       />,
     );
 
+    expect(screen.getByText(/在线运行时：0/)).toBeInTheDocument();
     await act(async () => {
       emitLogLine("12:00:00.000 INF poll complete component=daemon");
       emitLogLine("12:00:01.000 INF poll complete component=daemon");
