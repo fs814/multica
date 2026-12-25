@@ -2,6 +2,23 @@
   "untitled": "未命名",
   "version_number": "v{{number}}",
   "kb": "知識庫",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "連結資料夾",
+    "workspace": "工作區文件",
+    "add": "連結資料夾",
+    "local": "本機資料夾",
+    "browse": "瀏覽",
+    "remote": "GitHub 或 Gitee 公開資料夾網址",
+    "invalid": "請輸入 GitHub 或 Gitee 儲存庫或資料夾的 HTTPS 網址。",
+    "hint": "優先讀取本機資料夾。若找不到，則開啟 Git 資料夾。文件為唯讀，連結只保存在此裝置。",
+    "browser": "連結公開的 Git 資料夾即可在此閱讀。請在 Multica 桌面版連結本機資料夾。",
+    "unlink": "取消連結",
+    "active": "本機",
+    "refresh": "重新整理",
+    "root": "根目錄",
+    "empty": "這裡沒有支援的文件或子資料夾。"
+  },
   "actions": {
     "new": "新增",
     "new_doc": "新增文件",

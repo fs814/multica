@@ -16,6 +16,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@multica/ui/components/
 import { Input } from "@multica/ui/components/ui/input";
 import { ChevronDown, Eye, FolderOpen, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "@multica/ui/icons";
 import { chatKeys } from "@multica/core/chat/queries";
+import { SegmentedToggle } from "../common/segmented-toggle";
+import { ZoteroLibraryView } from "./zotero-library-view";
 import { ZoteroOrganizer } from "./zotero-organizer";
 import { useT } from "../i18n";
 import { PAGE_GUTTER, PageHeader } from "../layout/page-header";
@@ -37,7 +39,7 @@ function formatSize(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
-type TransferTarget = { key: string } | { path: string } | { agentId: string; workspaceId: string };
+type TransferTarget = { key: string } | { path: string } | { agentId: string; workspaceId: string; trashOriginal: boolean };
 interface TransferRun { done: number; total: number; results: ZoteroImportResult[]; running: boolean }
 
 /** How many files are moved to the Trash at once (each is its own IPC + OS call). */
@@ -45,6 +47,7 @@ const TRASH_CONCURRENCY = 4;
 
 function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
   const { t } = useT("zotero");
+  const [mode, setMode] = useState<"organize" | "library">("organize");
   const client = useQueryClient();
   const [filter, setFilter] = useState<ZoteroFileFilter>({ source: "all", kind: "all", search: "", hideImported: false });
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -76,7 +79,7 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
       if ("agentId" in target) {
         const current = parseZoteroCollections(await bridge.collections());
         const paths = await planZoteroFiles(target.workspaceId, target.agentId, ids.map((id) => byId.get(id)!), current);
-        transferOne = (id, index) => bridge.organizeFile(id, paths[index]!);
+        transferOne = (id, index) => bridge.organizeFile(id, paths[index]!, target.trashOriginal);
       } else {
         const key = "key" in target ? target.key : parseZoteroCollection(await bridge.ensureCollection(target.path)).key;
         transferOne = (id) => bridge.importFile(id, key, trash);
@@ -100,6 +103,7 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
       if ("agentId" in target) void client.invalidateQueries({ queryKey: chatKeys.sessions(target.workspaceId) });
       void client.invalidateQueries({ queryKey: zoteroKeys.catalog });
       void client.invalidateQueries({ queryKey: zoteroKeys.collections });
+      void client.invalidateQueries({ queryKey: zoteroKeys.attachments });
       void client.invalidateQueries({ queryKey: zoteroKeys.status });
     },
   });
@@ -236,7 +240,13 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
   const statusText = state === "ready" ? t(($) => $.status_ready) : state === "needs_key" ? t(($) => $.status_needs_key)
     : state === "disabled" ? t(($) => $.status_disabled) : state === "not_running" ? t(($) => $.status_not_running) : "";
 
-  return <div className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 ${PAGE_GUTTER}`}>
+  const switcher = <div className={`flex pt-4 ${PAGE_GUTTER}`}>
+    <SegmentedToggle value={mode} onChange={setMode}
+      options={[["organize", t($ => $.organize_mode)], ["library", t($ => $.library_mode)]]} />
+  </div>;
+  if (mode === "library") return <>{switcher}<ZoteroLibraryView bridge={bridge} /></>;
+
+  return <>{switcher}<div className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 ${PAGE_GUTTER}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p role="status" className={`min-w-0 text-body ${state === "ready" ? "text-muted-foreground" : "text-warning"}`}>{statusText}</p>
       <div className="flex gap-2">
@@ -328,7 +338,7 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
     {menu && !transfer.isPending && <FileContextMenu file={menu.file} x={menu.x} y={menu.y} open={menuOpen} onOpenChange={setMenuOpen}
       onPreview={() => preview.mutate(menu.file.id)} onRename={() => { rename.reset(); setRenamingId(menu.file.id); }}
       onReveal={() => void bridge.reveal(menu.file.id)} onTrash={() => moveToTrash.mutate([menu.file.id])} />}
-  </div>;
+  </div></>;
 }
 
 /** One right-click menu for the whole list, anchored at the cursor (same pattern as the issue list). */
@@ -502,14 +512,18 @@ function TransferBar({ count, canTransfer, pending, collections, trash, setTrash
 function TransferSummary({ run, byId }: { run: TransferRun; byId: Map<string, ZoteroFile> }) {
   const { t } = useT("zotero");
   const count = (s: ZoteroImportResult["status"]) => run.results.filter((r) => r.status === s).length;
-  const failed = run.results.filter((r) => r.status === "failed");
+  const issues = run.results.filter((r) => r.status === "failed" || r.error);
   const trashed = run.results.filter((r) => r.trashed).length;
   return <div role="status" className="text-body">
     {run.running ? <p className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" />{t(($) => $.progress, { done: run.done, total: run.total })}</p>
-      : <p>{t(($) => $.result, { imported: count("imported"), already: count("already_imported"), failed: failed.length })}
+      : <p>{t(($) => $.result, { imported: count("imported"), already: count("already_imported"), failed: count("failed") })}
         {trashed > 0 && <> {t(($) => $.result_trashed, { count: trashed })}</>}</p>}
-    {failed.length > 0 && <ul className="mt-1 text-caption text-destructive">
-      {failed.map((r) => <li key={r.id} className="break-all">{t(($) => $.failed_file, { name: byId.get(r.id)?.name ?? r.id, error: r.error })}</li>)}
+    {issues.length > 0 && <ul className="mt-1 text-caption text-destructive">
+      {issues.map((r) => {
+        const details = { name: byId.get(r.id)?.name ?? r.id, error: r.error };
+        return <li key={r.id} className="break-all">{r.status === "failed"
+          ? t(($) => $.failed_file, details) : t(($) => $.cleanup_failed, details)}</li>;
+      })}
     </ul>}
   </div>;
 }

@@ -31,6 +31,7 @@ import { parseTransferRequest } from "../shared/center-recovery";
 import { deriveProfileName } from "./daemon-profile";
 import { setupLocalDirectory } from "./local-directory";
 import { setupLocalTools } from "./local-tools";
+import { setupDocFolders } from "./doc-folders";
 import { setupLocalZotero } from "./local-zotero";
 import { setupLocalApps } from "./local-apps";
 import { setupLocalContainers } from "./local-containers";
@@ -1742,6 +1743,7 @@ if (!gotTheLock) {
     setupLocalDirectory(() => mainWindows.mostRecent());
     setupLocalTools(() => mainWindows.mostRecent());
     setupLocalZotero(() => mainWindows.mostRecent());
+    setupDocFolders(() => mainWindows.mostRecent());
     setupLocalApps(() => mainWindows.mostRecent());
     setupLocalContainers(() => mainWindows.mostRecent());
     setupGithubStar();

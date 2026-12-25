@@ -2,6 +2,23 @@
   "untitled": "無題",
   "version_number": "v{{number}}",
   "kb": "ドキュメント",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "リンク済みフォルダー",
+    "workspace": "ワークスペースの文書",
+    "add": "フォルダーをリンク",
+    "local": "ローカルフォルダー",
+    "browse": "参照",
+    "remote": "GitHub または Gitee の公開フォルダー URL",
+    "invalid": "GitHub または Gitee のリポジトリかフォルダーの HTTPS URL を入力してください。",
+    "hint": "ローカルフォルダーがない場合は Git のフォルダーを開きます。読み取り専用で、リンクはこの端末に保存されます。",
+    "browser": "公開 Git フォルダーをリンクして閲覧できます。ローカルフォルダーの連携にはデスクトップ版を使用してください。",
+    "unlink": "リンク解除",
+    "active": "ローカル",
+    "refresh": "更新",
+    "root": "ルート",
+    "empty": "対応する文書やフォルダーがありません。"
+  },
   "actions": {
     "new": "新規",
     "new_doc": "新規ドキュメント",

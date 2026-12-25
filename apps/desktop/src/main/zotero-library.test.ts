@@ -6,7 +6,39 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveRoots, rootPatterns, ZoteroLibrary } from "./zotero-library";
+import { resolveRoots, rootPatterns, ZoteroLibrary, ZoteroLocalClient } from "./zotero-library";
+
+it("joins paged attachments to parents and restricts opening to listed local PDFs", async () => {
+  const pdf = { key: "ABCD1234", data: { itemType: "attachment", parentItem: "PARENT12", filename: "test file.PDF" } };
+  const url = "http://127.0.0.1:23119";
+  const fetchImpl = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json([pdf], { headers: { "Total-Results": "5" } }))
+    .mockResolvedValueOnce(Response.json([
+      { key: "PARENT12", data: { itemType: "book", title: "Guide", creators: [{ name: "Example" }], collections: ["CHILD123"] } },
+      { key: "NOTES123", data: { itemType: "attachment", filename: "file.txt" } },
+      { key: "TRASH123", data: { ...pdf.data, deleted: 1 } },
+      { key: "URL12345", data: { ...pdf.data, linkMode: "linked_url" } },
+    ], { headers: { "Total-Results": "5" } }))
+    .mockResolvedValueOnce(Response.json([
+      { key: "ROOT1234", data: { name: "Books" } },
+      { key: "CHILD123", data: { name: "Systems", parentCollection: "ROOT1234" } },
+    ]))
+    .mockResolvedValueOnce(new Response("https://example.org/test.pdf"))
+    .mockResolvedValueOnce(new Response("file:///tmp/test%20file.PDF"));
+  const client = new ZoteroLocalClient(url, "unused", fetchImpl);
+  await expect(client.pdfPath(pdf.key)).rejects.toThrow("Unknown PDF");
+  expect(await client.attachments()).toEqual([
+    { key: pdf.key, title: "Guide", filename: "test file.PDF", authors: "Example", collections: ["Books/Systems"], pdf: true },
+    expect.objectContaining({ key: "NOTES123", pdf: false }),
+  ]);
+  expect(fetchImpl.mock.calls[1]?.[0]).toContain("start=1");
+  await expect(client.pdfPath("/tmp/test.pdf")).rejects.toThrow("Unknown PDF");
+  await expect(client.pdfPath("NOTES123")).rejects.toThrow("Unknown PDF");
+  await expect(client.pdfPath(pdf.key)).rejects.toThrow("local file");
+  await expect(client.pdfPath(pdf.key)).resolves.toMatch(/test file\.PDF$/);
+  expect(fetchImpl.mock.calls[4]?.[0]).toBe(url + "/api/users/0/items/ABCD1234/file/view/url");
+  expect(fetchImpl.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
 
 /** Just enough of Zotero's local API v3 for list -> import -> verify. */
 function fakeZotero() {
@@ -263,6 +295,64 @@ describe("Zotero library", () => {
     expect(await readFile(untouched, "utf8")).toBe("other document");
     expect(trash).not.toHaveBeenCalled();
     expect(requests.filter((p) => !/^\/api\/(?:$|local\/|users\/0\/)/.test(p))).toEqual([]);
+  });
+
+  it("trashes only newly verified agent imports and leaves duplicates in place", async () => {
+    const home = await setupHome();
+    const trash = vi.fn(async () => {});
+    const lib = makeLibrary(home, trash);
+    await lib.client.authorize();
+    const { files } = await lib.list();
+    const [first, second] = files;
+    const copy = join(home, "Downloads/copy.pdf");
+    await writeFile(copy, await readFile(first!.path));
+    const duplicate = (await lib.list()).files.find(f => f.path === copy)!;
+    const result = await lib.organizeFile(first!.id, "Papers", true);
+    expect(result).toMatchObject({ status: "imported", trashed: true, error: "" });
+    expect(await lib.organizeFile(duplicate.id, "Other", true)).toMatchObject({
+      status: "already_imported", key: result.key, trashed: false,
+    });
+    expect(await lib.organizeFile(second!.id, "Papers", false)).toMatchObject({ status: "imported", trashed: false });
+    expect(trash).toHaveBeenCalledTimes(1);
+    expect(trash).toHaveBeenCalledWith(first!.path);
+  });
+
+  it("keeps the original when an agent transfer fails or Zotero returns the wrong checksum", async () => {
+    const trash = vi.fn(async () => {});
+    const lib = makeLibrary(await setupHome(), trash);
+    await lib.client.authorize();
+    const file = (await lib.list()).files[0]!;
+    zotero.state.failUploads = true;
+    expect(await lib.organizeFile(file.id, "Papers", true)).toMatchObject({ status: "failed", trashed: false });
+    zotero.state.failUploads = false;
+    vi.spyOn(lib.client, "attachmentMd5").mockResolvedValueOnce("mismatch");
+    expect(await lib.organizeFile(file.id, "Papers", true)).toMatchObject({
+      status: "failed", trashed: false, error: expect.stringMatching(/does not match/),
+    });
+    expect(trash).not.toHaveBeenCalled();
+  });
+
+  it("preserves edits made during upload and reports cleanup errors separately", async () => {
+    const trash = vi.fn(async () => { throw new Error("Trash unavailable"); });
+    const lib = makeLibrary(await setupHome(), trash);
+    await lib.client.authorize();
+    const { files } = await lib.list();
+    const first = files[0]!;
+    const getHash = lib.client.attachmentMd5.bind(lib.client);
+    vi.spyOn(lib.client, "attachmentMd5").mockImplementationOnce(async (key) => {
+      const hash = await getHash(key);
+      await writeFile(first.path, "edited during upload");
+      return hash;
+    });
+    expect(await lib.organizeFile(first.id, "Papers", true)).toMatchObject({
+      status: "imported", trashed: false, error: expect.stringMatching(/changed/),
+    });
+    expect(trash).not.toHaveBeenCalled();
+    expect(await readFile(first.path, "utf8")).toBe("edited during upload");
+    expect(await lib.organizeFile(files[1]!.id, "Papers", true)).toMatchObject({
+      status: "imported", trashed: false, error: "Trash unavailable",
+    });
+    expect(zotero.state.items.size).toBe(2);
   });
 
   it("rejects unsafe, ambiguous and stale suggestions before creating collections or items", async () => {

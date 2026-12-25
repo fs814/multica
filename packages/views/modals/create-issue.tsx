@@ -306,7 +306,7 @@ export function CreateIssuePanel({
   const descriptionScroll = useRef<HTMLDivElement>(null);
   const descriptionFade = useScrollFade(descriptionScroll, 24);
   const fieldScroll = useRef<HTMLDivElement>(null);
-  const fieldFade = useScrollFade(fieldScroll, 16, "horizontal");
+  const fieldFade = useScrollFade(fieldScroll, 16);
 
   const wsId = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -1102,11 +1102,12 @@ export function CreateIssuePanel({
         }}
         style={descriptionFade}
         onFocusCapture={voice.onFocusCapture}
-        className="relative flex flex-1 min-h-0 overflow-y-auto px-4 max-sm:mb-2 max-sm:pb-3 max-sm:min-h-16"
+        className="relative flex flex-1 min-h-16 sm:min-h-24 overflow-y-auto px-4 max-sm:mb-2 max-sm:pb-3"
       >
         <ContentEditor
           ref={descEditorRef}
           defaultValue={initialDescription}
+          ariaLabel={t(($) => $.create_issue.description_placeholder)}
           placeholder={
             anchorCommentId
               ? t(($) => $.create_issue.source_context_description_placeholder)
@@ -1178,12 +1179,12 @@ export function CreateIssuePanel({
       <div
         data-mc="issue-form-section"
         data-section="properties"
-        className="flex items-center gap-1.5 px-4 py-2 shrink-0 sm:flex-wrap max-sm:[--button-height-xs:2rem]"
+        className="flex items-center gap-1.5 px-4 py-2 shrink-0 sm:flex-wrap max-sm:items-start max-sm:[--button-height-xs:2rem]"
       >
         <div
           ref={fieldScroll}
           style={fieldFade}
-          className="flex min-w-0 items-center gap-1.5 overflow-x-auto sm:contents max-sm:whitespace-nowrap max-sm:[&>*]:shrink-0"
+          className="flex min-w-0 flex-wrap items-center gap-1.5 max-h-36 overflow-y-auto sm:contents"
         >
           {showField.status && (
             <StatusPicker
@@ -1598,7 +1599,7 @@ export function createIssueDialogContentClass(isExpanded: boolean) {
     "max-sm:h-full!",
     isExpanded
       ? "max-sm:max-w-full! max-sm:max-h-full sm:!h-5/6 sm:!max-w-4xl"
-      : "!max-w-[calc(100%-1.5rem)] sm:!h-[26rem] sm:!max-w-2xl",
+      : "!max-w-[calc(100%-1.5rem)] sm:!h-[36rem] sm:!max-w-2xl",
   );
 }
 

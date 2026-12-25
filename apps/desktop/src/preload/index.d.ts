@@ -57,6 +57,7 @@ import type {
 
 interface DesktopAPI {
   tools: import("@multica/core/tools").LocalToolsBridge;
+  docFolders: import("@multica/core/docs/linked-folders").DocFolderBridge;
   zotero: import("@multica/core/zotero").LocalZoteroBridge;
   apps: import("@multica/core/apps").LocalAppsBridge;
   containers: import("@multica/core/containers").LocalContainersBridge;

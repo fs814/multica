@@ -29,6 +29,7 @@ const WORKSPACE_SCOPED_KEYS = [
   "multica:chat:activeSessionId",
   "multica:chat:expanded",
   "multica_navigation",
+  "multica_doc_folders",
   // An invitation held back by the member limit while its workspace upgrades
   // (billing/member-limit.ts). It carries the invitee's email.
   "multica:upgrade_invite",

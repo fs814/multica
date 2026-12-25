@@ -2,6 +2,23 @@
   "untitled": "Sans titre",
   "version_number": "v{{number}}",
   "kb": "Documents",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "Dossiers liés",
+    "workspace": "Documents de l’espace",
+    "add": "Lier un dossier",
+    "local": "Dossier local",
+    "browse": "Parcourir",
+    "remote": "URL du dossier public GitHub ou Gitee",
+    "invalid": "Saisissez l’URL HTTPS d’un dépôt ou dossier GitHub ou Gitee.",
+    "hint": "Si le dossier local est absent, le dossier Git s’ouvre. La lecture seule est activée et les liens sont enregistrés sur cet appareil.",
+    "browser": "Liez un dossier Git public pour le consulter ici. Utilisez Multica Desktop pour associer un dossier local.",
+    "unlink": "Dissocier",
+    "active": "Local",
+    "refresh": "Actualiser",
+    "root": "Racine",
+    "empty": "Aucun document compatible ni dossier ici."
+  },
   "actions": {
     "new": "Nouveau",
     "new_doc": "Nouveau document",

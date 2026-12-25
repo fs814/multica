@@ -47,6 +47,16 @@ export const zoteroStatusSchema = z.object({
   message: z.string().default(""),
 });
 
+const zoteroAttachmentSchema = z.object({
+  key: z.string().regex(/^[A-Z0-9]{8}$/),
+  filename: z.string(),
+  title: z.string(),
+  authors: z.string(),
+  collections: z.array(z.string()),
+  pdf: z.boolean(),
+});
+export type ZoteroAttachment = z.infer<typeof zoteroAttachmentSchema>;
+
 export const zoteroCollectionSchema = z.object({ key: z.string(), path: z.string() });
 
 export const zoteroImportResultSchema = z.object({
@@ -69,6 +79,9 @@ export type ZoteroImportResult = z.infer<typeof zoteroImportResultSchema>;
 export interface LocalZoteroBridge {
   /** Scan WeCom, WeChat and Downloads for documents. */
   list(): Promise<unknown>;
+  /** Read-only access to My Library. Only an attachment key goes back to main. */
+  attachments(): Promise<unknown>;
+  openPdf(key: string): Promise<unknown>;
   status(): Promise<unknown>;
   /** Ask Zotero for a local API write key; resolves when the user answers Zotero's dialog. */
   authorize(): Promise<unknown>;
@@ -77,8 +90,8 @@ export interface LocalZoteroBridge {
   ensureCollection(path: string): Promise<unknown>;
   /** Import one listed file (by id from the last list()) into a collection. */
   importFile(id: string, collectionKey: string, trashOriginal: boolean): Promise<unknown>;
-  /** Resolve a proposed collection after duplicate verification. Always keep the original. */
-  organizeFile(id: string, collectionPath: string): Promise<unknown>;
+  /** Only newly uploaded and verified files are eligible for agent cleanup. */
+  organizeFile(id: string, collectionPath: string, trashOriginal: boolean): Promise<unknown>;
   /** Show the file in Finder / Explorer. */
   reveal(id: string): Promise<unknown>;
   /** Preview the file: Quick Look on macOS, the default app elsewhere. */
@@ -93,6 +106,19 @@ function parse<T>(value: unknown, schema: z.ZodType, endpoint: string): T {
   const parsed = parseWithFallback<T | null>(value, schema, null, { endpoint });
   if (!parsed) throw new Error(`Invalid Zotero response (${endpoint})`);
   return parsed;
+}
+
+export const parseZoteroAttachments = (v: unknown) =>
+  parse<ZoteroAttachment[]>(v, z.array(zoteroAttachmentSchema), "local-zotero:attachments");
+
+export function filterZoteroAttachments(files: readonly ZoteroAttachment[], query: string, pdfOnly: boolean) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return files.filter(file => {
+    if (pdfOnly && !file.pdf) return false;
+    if (!words.length) return true;
+    const text = [file.filename, file.title, file.authors, ...file.collections].join(" ").toLowerCase();
+    return words.every(word => text.includes(word));
+  });
 }
 
 export const parseZoteroCatalog = (v: unknown) => parse<ZoteroCatalog>(v, zoteroCatalogSchema, "local-zotero:list");

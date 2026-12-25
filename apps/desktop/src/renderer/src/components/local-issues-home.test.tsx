@@ -58,6 +58,20 @@ async function openRemoteForm() {
 }
 
 describe("issue machine selection", () => {
+  it("shows the saved description when reselecting a local issue after reopening", async () => {
+    const description = "Steps to reproduce\n\nOpen the inbox";
+    const local = { machine: "local" as const, directory: "/project", provider: "codex", status: "queued", created_at: "", updated_at: "" };
+    vi.mocked(window.daemonAPI.listLocalIssues).mockResolvedValue([
+      { ...local, id: "new", title: "Title only" },
+      { ...local, id: "old", title: "With details", description },
+    ]);
+    render(<LocalIssuesHome centerAvailable={false} centerUserId={null} onOpenCenter={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /With details/ }));
+    expect(screen.getByText(/Steps to reproduce/).textContent).toBe(description);
+    fireEvent.click(screen.getByRole("button", { name: /Title only/ }));
+    expect(screen.queryByText(/Steps to reproduce/)).not.toBeInTheDocument();
+  });
+
   it("can create using the managed default without choosing a directory", async () => {
     render(<LocalIssuesHome centerAvailable={false} centerUserId={null} onOpenCenter={vi.fn()} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "New issue" })).toBeEnabled());

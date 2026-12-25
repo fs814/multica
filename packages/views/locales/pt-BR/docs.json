@@ -2,6 +2,23 @@
   "untitled": "Sem título",
   "version_number": "v{{number}}",
   "kb": "Documentos",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "Pastas vinculadas",
+    "workspace": "Documentos do espaço",
+    "add": "Vincular pasta",
+    "local": "Pasta local",
+    "browse": "Procurar",
+    "remote": "URL da pasta pública do GitHub ou Gitee",
+    "invalid": "Insira a URL HTTPS de um repositório ou pasta do GitHub ou Gitee.",
+    "hint": "Se a pasta local não existir, a pasta Git será aberta. Os links são somente leitura e ficam neste dispositivo.",
+    "browser": "Vincule uma pasta pública do Git para ler aqui. Use o Multica Desktop para associar uma pasta local.",
+    "unlink": "Desvincular",
+    "active": "Local",
+    "refresh": "Atualizar",
+    "root": "Raiz",
+    "empty": "Nenhum documento compatível ou pasta aqui."
+  },
   "actions": {
     "new": "Novo",
     "new_doc": "Novo documento",

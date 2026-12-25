@@ -2,6 +2,23 @@
   "untitled": "Sin título",
   "version_number": "v{{number}}",
   "kb": "Documentos",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "Carpetas vinculadas",
+    "workspace": "Documentos del espacio",
+    "add": "Vincular carpeta",
+    "local": "Carpeta local",
+    "browse": "Examinar",
+    "remote": "URL de carpeta pública de GitHub o Gitee",
+    "invalid": "Introduce una URL HTTPS de un repositorio o carpeta de GitHub o Gitee.",
+    "hint": "Si falta la carpeta local, se abre la carpeta Git. Los enlaces son de solo lectura y se guardan en este dispositivo.",
+    "browser": "Vincula una carpeta Git pública para leerla aquí. Usa Multica Desktop para asociar una carpeta local.",
+    "unlink": "Desvincular",
+    "active": "Local",
+    "refresh": "Actualizar",
+    "root": "Raíz",
+    "empty": "No hay documentos compatibles ni carpetas."
+  },
   "actions": {
     "new": "Nuevo",
     "new_doc": "Nuevo documento",

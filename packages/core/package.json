@@ -248,6 +248,7 @@
     "./runtimes/qoder": "./runtimes/qoder.ts",
     "./undo": "./undo/index.ts",
     "./docs": "./docs/index.ts",
+    "./docs/linked-folders": "./docs/linked-folders.ts",
     "./time/natural": "./time/natural.ts"
   },
   "dependencies": {

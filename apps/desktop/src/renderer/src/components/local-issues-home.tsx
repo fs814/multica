@@ -139,6 +139,9 @@ export function LocalIssuesHome({ centerAvailable, centerUserId, onOpenCenter, o
               <button type="button" className="flex w-full justify-between gap-2 text-left" aria-pressed={selectedIssueId === issue.id}
                 onClick={() => setSelectedIssueId(issue.id)}><span className="font-medium">{issue.title}</span><span className="text-caption">{issue.status}</span></button>
               <p className="text-caption text-muted-foreground">Machine: Local · {issue.directory} · {issue.provider}</p>
+              {issue.id === selectedIssueId && issue.description && (
+                <p className="mt-3 whitespace-pre-wrap break-words text-body">{issue.description}</p>
+              )}
               {issue.output && <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-caption">{issue.output}</pre>}
               {issue.error && <p className="mt-2 text-caption text-destructive">{issue.error}</p>}
             </article>)}

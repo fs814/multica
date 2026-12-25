@@ -856,16 +856,22 @@ describe("CreateIssueModal", () => {
     expect(mockCreateIssue).not.toHaveBeenCalled();
   });
 
-  it("creates directly through the local daemon without a Center assignee or Center mutation", async () => {
-    machineGuard.localExecution = true;
-    renderModal(<CreateIssueModal onClose={vi.fn()} />);
-    fireEvent.change(screen.getByPlaceholderText("Issue title"), { target: { value: "OS version" } });
-    await userEvent.click(screen.getByRole("button", { name: "Create issue" }));
-    await waitFor(() => expect(mockCreateLocalIssue).toHaveBeenCalledWith("OS version", ""));
-    expect(mockCreateIssue).not.toHaveBeenCalled();
-    expect(mockCreateCommentSubIssue).not.toHaveBeenCalled();
-    expect(mockSetLastAssignee).not.toHaveBeenCalled();
-  });
+  it.each(["", "Steps to reproduce\n\nOpen the inbox"])(
+    "creates directly through the local daemon with description %j and no Center mutation",
+    async (description) => {
+      machineGuard.localExecution = true;
+      renderModal(<CreateIssueModal onClose={vi.fn()} />);
+      fireEvent.change(screen.getByPlaceholderText("Issue title"), { target: { value: "OS version" } });
+      if (description) {
+        fireEvent.change(screen.getByPlaceholderText("Add description..."), { target: { value: description } });
+      }
+      await userEvent.click(screen.getByRole("button", { name: "Create issue" }));
+      await waitFor(() => expect(mockCreateLocalIssue).toHaveBeenCalledWith("OS version", description));
+      expect(mockCreateIssue).not.toHaveBeenCalled();
+      expect(mockCreateCommentSubIssue).not.toHaveBeenCalled();
+      expect(mockSetLastAssignee).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not create or clear the draft if the local bound target changes", async () => {
     machineGuard.validateBoundTarget.mockRejectedValue(new Error("Local binding changed"));
@@ -1990,7 +1996,8 @@ describe("CreateIssueModal", () => {
       "relative",
       "flex",
       "flex-1",
-      "min-h-0",
+      "min-h-16",
+      "sm:min-h-24",
       "overflow-y-auto",
       "px-4",
     );

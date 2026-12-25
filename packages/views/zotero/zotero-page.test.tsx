@@ -61,6 +61,11 @@ const file = (id: string, name: string, source: string, ext = "pdf", imported: u
 
 function makeBridge(over: Partial<LocalZoteroBridge> = {}) {
   return {
+    attachments: vi.fn().mockResolvedValue([
+      { key: "AA123456", filename: "manual.pdf", title: "Kernel guide", authors: "Ada Lee", collections: ["Work/RTOS"], pdf: true },
+      { key: "BB123456", filename: "notes.docx", title: "Notes", authors: "", collections: [], pdf: false },
+    ]),
+    openPdf: vi.fn().mockResolvedValue(undefined),
     list: vi.fn().mockResolvedValue({
       roots: [{ source: "wecom", path: "/wecom" }, { source: "downloads", path: "/Downloads" }],
       files: [
@@ -82,6 +87,29 @@ function makeBridge(over: Partial<LocalZoteroBridge> = {}) {
     ...over,
   } satisfies LocalZoteroBridge;
 }
+
+it("searches the library without write access and opens PDFs by key while preserving the organizer", async () => {
+  const bridge = makeBridge({ status: vi.fn().mockResolvedValue({ state: "needs_key", url: "http://localhost" }) });
+  mount(bridge);
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+  expect(bridge.attachments).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: enZotero.library_mode }));
+  expect(await screen.findByText("notes.docx")).toBeVisible();
+  expect(screen.queryByText("paper.pdf")).toBeNull();
+  expect(screen.getAllByRole("button", { name: /Open in Zathura/ })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("checkbox", { name: enZotero.pdf_only }));
+  expect(screen.queryByText("notes.docx")).toBeNull();
+  const input = screen.getByRole("searchbox", { name: enZotero.library_search });
+  fireEvent.change(input, { target: { value: "unknown" } });
+  expect(screen.getByText(enZotero.empty)).toBeVisible();
+  fireEvent.change(input, { target: { value: "LEE rtos guide manual" } });
+  fireEvent.click(screen.getByRole("button", { name: /Open in Zathura/ }));
+  await waitFor(() => expect(bridge.openPdf).toHaveBeenCalledWith("AA123456"));
+  expect(bridge.authorize).not.toHaveBeenCalled();
+  expect(bridge.importFile).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: enZotero.organize_mode }));
+  expect(screen.getByText("1 selected")).toBeVisible();
+});
 
 function mount(bridge?: LocalZoteroBridge) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -136,7 +164,8 @@ describe("Zotero page", () => {
     expect(organize).toBeDisabled();
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select deck.pptx" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: enZotero.trash_originals }));
+    expect(screen.getByRole("checkbox", { name: enZotero.trash_originals })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: enZotero.organize_trash })).toBeChecked();
     expect(organize).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
     expect(screen.queryByText("Private")).toBeNull();
@@ -147,11 +176,39 @@ describe("Zotero page", () => {
     expect(JSON.parse(prompt.split("\n").at(-1))).toEqual({
       collections: ["Papers", "Papers/LLM"], files: [{ index: 0, name: "paper.pdf" }, { index: 1, name: "deck.pptx" }],
     });
-    expect(bridge.organizeFile).toHaveBeenNthCalledWith(1, "a", "Papers");
-    expect(bridge.organizeFile).toHaveBeenNthCalledWith(2, "b", "Talks/AI");
+    expect(bridge.organizeFile).toHaveBeenNthCalledWith(1, "a", "Papers", true);
+    expect(bridge.organizeFile).toHaveBeenNthCalledWith(2, "b", "Talks/AI", true);
     expect(bridge.importFile).not.toHaveBeenCalled();
     expect(bridge.trash).not.toHaveBeenCalled();
     expect(await screen.findByText("0 selected")).toBeVisible();
+  });
+
+  it("allows keeping agent originals independently of the manual transfer option", async () => {
+    const bridge = makeBridge();
+    chat.listChatMessages.mockResolvedValue([{ chat_session_id: "session", role: "assistant", task_id: "task",
+      content: '[{"index":0,"path":"Papers"}]' }]);
+    mount(bridge);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: enZotero.organize_trash }));
+    fireEvent.click(screen.getByRole("checkbox", { name: enZotero.trash_originals }));
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Organize" }));
+    await waitFor(() => expect(bridge.organizeFile).toHaveBeenCalledWith("a", "Papers", false));
+    expect(bridge.trash).not.toHaveBeenCalled();
+  });
+
+  it("shows a cleanup warning without counting a verified import as a failed transfer", async () => {
+    const bridge = makeBridge({ organizeFile: vi.fn().mockResolvedValue({
+      id: "a", status: "imported", collection: "Papers", trashed: false, error: "Trash unavailable",
+    }) });
+    chat.listChatMessages.mockResolvedValue([{ chat_session_id: "session", role: "assistant", task_id: "task",
+      content: '[{"index":0,"path":"Papers"}]' }]);
+    mount(bridge);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Organize" }));
+    expect(await screen.findByText("1 transferred, 0 already in Zotero, 0 failed.")).toBeVisible();
+    expect(screen.getByText(/paper.pdf was transferred, but cleanup failed. Trash unavailable/)).toBeVisible();
   });
 
   it("keeps failed files selected while completing the rest of the original selection", async () => {

@@ -5,6 +5,7 @@ import { useWebLinksStore } from "@multica/core/web-links";
 import en from "../locales/en/web-links.json";
 import { WebPage } from "./web-page";
 
+vi.mock("./web-search-bar", () => ({ WebSearchBar: () => null }));
 vi.mock("../layout/page-header", () => ({ PageHeader: ({ children }: { children: React.ReactNode }) => <header>{children}</header>, PAGE_GUTTER: "" }));
 const external = vi.hoisted(() => vi.fn());
 vi.mock("../platform/open-external", () => ({ openExternal: external }));
@@ -65,6 +66,36 @@ it("groups sites under category headings and saves a category from the form", ()
   fireEvent.click(screen.getByRole("button", { name: en.save }));
   expect(useWebLinksStore.getState().links.find((l) => l.id === "2")?.category).toBe("Embedded");
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Self-hosted 1", "Embedded 3"]);
+});
+
+it("searches saved names, URLs and collections without changing folded groups", () => {
+  useWebLinksStore.setState({ collapsed: ["Embedded"], links: [
+    { id: "a", name: "Board guide", url: "https://docs.example/arm", category: "Embedded" },
+    { id: "b", name: "Manual", url: "https://docs.example/mips", category: "Embedded" },
+    { id: "c", name: "Board notes", url: "https://notes.example/" },
+  ] });
+  mount();
+  const input = screen.getByRole("searchbox", { name: en.search_saved });
+  const filter = (value: string) => fireEvent.change(input, { target: { value } });
+  const visibleSites = () => screen.queryAllByRole("heading", { level: 3 }).map(h => h.textContent);
+  expect(visibleSites()).toEqual(["Board notes"]);
+  filter("  EMBEDded  ");
+  expect(visibleSites()).toEqual(["Board guide", "Manual"]);
+  filter("example/MIPS");
+  expect(visibleSites()).toEqual(["Manual"]);
+  filter("board  embedded");
+  expect(visibleSites()).toEqual(["Board guide"]);
+  filter("unknown");
+  expect(screen.getByRole("status")).toHaveTextContent(en.no_saved_matches);
+  fireEvent.click(screen.getByRole("button", { name: en.clear_filter }));
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("");
+  expect(visibleSites()).toEqual(["Board notes"]);
+  filter("Guide");
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(input).toHaveValue("");
+  expect(useWebLinksStore.getState().collapsed).toEqual(["Embedded"]);
+  expect(external).not.toHaveBeenCalled();
 });
 
 it("shows no category headings when nothing is categorized", () => {

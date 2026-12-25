@@ -230,15 +230,25 @@ const desktopAPI = {
     remove: (resource: string, id: string, force: boolean) => ipcRenderer.invoke("local-containers:remove", resource, id, force),
     prune: (resource: string, all: boolean) => ipcRenderer.invoke("local-containers:prune", resource, all),
   },
+  docFolders: {
+    pick: () => ipcRenderer.invoke("doc-folders:pick"),
+    list: (ws: string) => ipcRenderer.invoke("doc-folders:list", ws),
+    add: (ws: string, local: string, git: string) => ipcRenderer.invoke("doc-folders:add", ws, local, git),
+    remove: (ws: string, id: string) => ipcRenderer.invoke("doc-folders:remove", ws, id),
+    read: (ws: string, id: string, parts: string[]) => ipcRenderer.invoke("doc-folders:read", ws, id, parts),
+  },
   zotero: {
     list: () => ipcRenderer.invoke("local-zotero:list"),
+    attachments: () => ipcRenderer.invoke("local-zotero:attachments"),
+    openPdf: (key: string) => ipcRenderer.invoke("local-zotero:open-pdf", key),
     status: () => ipcRenderer.invoke("local-zotero:status"),
     authorize: () => ipcRenderer.invoke("local-zotero:authorize"),
     collections: () => ipcRenderer.invoke("local-zotero:collections"),
     ensureCollection: (path: string) => ipcRenderer.invoke("local-zotero:ensure-collection", path),
     importFile: (id: string, collectionKey: string, trashOriginal: boolean) =>
       ipcRenderer.invoke("local-zotero:import", id, collectionKey, trashOriginal),
-    organizeFile: (id: string, path: string) => ipcRenderer.invoke("local-zotero:organize", id, path),
+    organizeFile: (id: string, path: string, trashOriginal: boolean) =>
+      ipcRenderer.invoke("local-zotero:organize", id, path, trashOriginal),
     reveal: (id: string) => ipcRenderer.invoke("local-zotero:reveal", id),
     preview: (id: string) => ipcRenderer.invoke("local-zotero:preview", id),
     trash: (id: string) => ipcRenderer.invoke("local-zotero:trash", id),

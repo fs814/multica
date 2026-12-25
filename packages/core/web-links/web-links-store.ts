@@ -15,6 +15,7 @@ interface WebLinksState {
   collapsed: string[];
   toggleCategory: (category: string) => void;
   save: (link: WebLink) => void;
+  saveResults: (sites: readonly Omit<WebLink, "id">[]) => void;
   remove: (id: string) => void;
 }
 
@@ -36,6 +37,27 @@ export const useWebLinksStore = create<WebLinksState>()(persist((set) => ({
       ? state.links.map((item) => item.id === link.id ? saved : item)
       : [...state.links, saved] }));
   },
+  saveResults: (sites) => set((state) => {
+    const seen = new Set(state.links.map(link => link.url));
+    const categories = new Map<string, string>();
+    for (const link of state.links) {
+      if (link.category) categories.set(link.category.toLowerCase(), link.category);
+    }
+    const added: WebLink[] = [];
+    const reveal = new Set<string>();
+    for (const site of sites) {
+      const url = normalizeWebUrl(site.url);
+      const label = normalizeCategory(site.category);
+      if (!url || !site.name.trim() || !label) throw new Error("Invalid website or collection");
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const category = categories.get(label.toLowerCase()) ?? label;
+      categories.set(label.toLowerCase(), category);
+      reveal.add(category);
+      added.push({ id: crypto.randomUUID(), name: site.name.trim(), url, category });
+    }
+    return { links: [...state.links, ...added], collapsed: state.collapsed.filter(name => !reveal.has(name)) };
+  }),
   remove: (id) => set((state) => ({ links: state.links.filter((item) => item.id !== id) })),
 }), {
   name: "multica_web_links",

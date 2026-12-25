@@ -230,7 +230,7 @@ export const appRoutes: RouteObject[] = [
             path: "runtimes/:id/runtime/:runtimeId",
             element: <RuntimeSettingsPage />,
           },
-          { path: "docs", element: <DocsHomePage /> },
+          { path: "docs", element: <DocsHomePage folderBridge={window.desktopAPI?.docFolders} /> },
           { path: "docs/folders/:id", element: <DocFolderRoute /> },
           { path: "docs/:id", element: <DocRoute /> },
           { path: "docs/:id/history", element: <DocHistoryRoute /> },

@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { dirname, join, relative, sep } from "node:path";
 import { normalizeZoteroPath } from "@multica/core/zotero/collection-path";
 import type {
-  ZoteroCatalog, ZoteroCollection, ZoteroFile, ZoteroImportResult, ZoteroRoot, ZoteroSource, ZoteroStatus,
+  ZoteroAttachment, ZoteroCatalog, ZoteroCollection, ZoteroFile, ZoteroImportResult, ZoteroRoot, ZoteroSource, ZoteroStatus,
 } from "@multica/core/zotero";
 
 /**
@@ -213,11 +214,27 @@ class ZoteroHttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
+interface LibraryItem {
+  key: string;
+  data: {
+    itemType: string;
+    deleted?: boolean | number;
+    filename?: string;
+    contentType?: string;
+    linkMode?: string;
+    parentItem?: string;
+    title?: string;
+    creators?: { firstName?: string; lastName?: string; name?: string }[];
+    collections?: string[];
+  };
+}
+
 /** Client for Zotero desktop's local API (v3, same shapes as api.zotero.org). */
 export class ZoteroLocalClient {
   private serverId: string | null = null;
   private key: string | null = null;
   private keyLoaded = false;
+  private pdfKeys = new Set<string>();
 
   constructor(
     readonly baseUrl: string,
@@ -326,6 +343,49 @@ export class ZoteroLocalClient {
     return raw.map((c) => ({ key: c.key, path: pathOf(c.key) })).sort((a, b) => a.path.localeCompare(b.path));
   }
 
+  async attachments(): Promise<ZoteroAttachment[]> {
+    // Child attachments inherit the paper's title, authors and collections.
+    // Read items in bulk to avoid a separate request for every parent.
+    const items = new Map<string, LibraryItem["data"]>();
+    let start = 0;
+    for (;;) {
+      const url = `${this.api}/users/0/items?itemType=-annotation&sort=dateModified&direction=desc&start=${start}`;
+      const response = await this.expect(await this.request("GET", url), [200], "List Zotero items");
+      const rows = await response.json() as LibraryItem[];
+      for (const { key, data } of rows) items.set(key, data);
+      start += rows.length;
+      const total = response.headers.get("Total-Results");
+      if (!rows.length || !total || !(start < Number(total))) break;
+    }
+    const paths = new Map((await this.collections()).map(c => [c.key, c.path]));
+    const files: ZoteroAttachment[] = [];
+    for (const [key, item] of items) {
+      if (item.itemType !== "attachment" || item.deleted || item.linkMode === "linked_url" || !KEY.test(key)) continue;
+      const parent = item.parentItem ? items.get(item.parentItem) : undefined;
+      if (parent?.deleted) continue;
+      const pdf = item.contentType === "application/pdf" || /\.pdf$/i.test(item.filename ?? "");
+      const filename = item.filename || item.title || key;
+      const authors = (parent?.creators ?? item.creators ?? [])
+        .map(c => c.name || [c.firstName, c.lastName].filter(Boolean).join(" ")).filter(Boolean).join(", ");
+      const collections = new Set([...(item.collections ?? []), ...(parent?.collections ?? [])]);
+      files.push({
+        key, filename, title: parent?.title || item.title || "", authors, pdf,
+        collections: [...collections].flatMap(k => paths.get(k) ?? []),
+      });
+    }
+    this.pdfKeys = new Set(files.filter(file => file.pdf).map(file => file.key));
+    return files;
+  }
+
+  async pdfPath(key: string): Promise<string> {
+    if (!this.pdfKeys.has(key)) throw new Error("Unknown PDF. Refresh the Zotero library.");
+    const response = await this.request("GET", `${this.api}/users/0/items/${key}/file/view/url`);
+    if (!response.ok) throw new Error("PDF unavailable. Download the file in Zotero and refresh.");
+    const url = new URL((await response.text()).trim());
+    if (url.protocol !== "file:" || url.host) throw new Error("Zotero did not return a local file.");
+    return fileURLToPath(url);
+  }
+
   private async postJson(path: string, payload: unknown, what: string): Promise<string> {
     const response = await this.expect(await this.request("POST", `${this.api}/users/0/${path}`, {
       body: JSON.stringify(payload), headers: { "Content-Type": "application/json" }, write: true,
@@ -407,12 +467,12 @@ export class ZoteroLocalClient {
   async attachmentMd5(key: string): Promise<string | null> {
     const response = await this.request("GET", `${this.api}/users/0/items/${key}`);
     if (response.status === 404) return null;
-    const item = (await (await this.expect(response, [200], "Read item")).json()) as { data: { md5?: string | null } };
-    return item.data.md5 ?? null;
+    const item = (await (await this.expect(response, [200], "Read item")).json()) as { data: { md5?: string | null; deleted?: boolean | number } };
+    return item.data.deleted ? null : item.data.md5 ?? null;
   }
 }
 
-type ImportTarget = { key: string; trashOriginal: boolean } | { path: string };
+type ImportTarget = { key: string; trashOriginal: boolean } | { path: string; trashOriginal: boolean };
 interface ImportRecord { serverId: string; key: string; collection: string; at: string }
 interface ImportState {
   version: 1;
@@ -483,8 +543,8 @@ export class ZoteroLibrary {
     return this.enqueueImport(id, { key: collectionKey, trashOriginal });
   }
 
-  organizeFile(id: string, path: string) {
-    return this.enqueueImport(id, { path: normalizeZoteroPath(path) });
+  organizeFile(id: string, path: string, trashOriginal = false) {
+    return this.enqueueImport(id, { path: normalizeZoteroPath(path), trashOriginal });
   }
 
   private enqueueImport(id: string, target: ImportTarget) {
@@ -535,8 +595,17 @@ export class ZoteroLibrary {
       await writePrivate(this.options.stateFile, JSON.stringify(state));
       const record = state.imports[md5]!;
       file.imported = { key: record.key, collection: record.collection, at: record.at };
-      if ("key" in target && target.trashOriginal) {
-        // Only after Zotero holds a verified copy.
+      // Agent batches leave duplicates alone. Manual transfers can explicitly clean up a verified duplicate.
+      if (target.trashOriginal && ("key" in target || result.status === "imported")) {
+        // Uploads can take minutes. Recheck the original immediately before moving it to Trash.
+        const unchanged = async () => {
+          const now = await lstat(file.path);
+          return now.isFile() && now.dev === st.dev && now.ino === st.ino && now.size === st.size
+            && now.mtimeMs === st.mtimeMs && now.ctimeMs === st.ctimeMs;
+        };
+        if (!(await unchanged()) || (await md5File(file.path)) !== md5 || !(await unchanged())) {
+          throw new Error("The original changed during transfer. It was left in place.");
+        }
         await this.options.trash(file.path);
         result.trashed = true;
         this.files.delete(id);

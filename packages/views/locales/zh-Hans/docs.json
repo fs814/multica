@@ -2,6 +2,23 @@
   "untitled": "未命名",
   "version_number": "v{{number}}",
   "kb": "知识库",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "关联文件夹",
+    "workspace": "工作区文档",
+    "add": "关联文件夹",
+    "local": "本地文件夹",
+    "browse": "浏览",
+    "remote": "GitHub 或 Gitee 公开文件夹网址",
+    "invalid": "请输入 GitHub 或 Gitee 仓库或文件夹的 HTTPS 网址。",
+    "hint": "优先读取本地文件夹。本地文件夹不存在时，打开 Git 文件夹。文档只读，关联仅保存在此设备上。",
+    "browser": "关联公开的 Git 文件夹即可在此阅读。请在 Multica 桌面端关联本地文件夹。",
+    "unlink": "取消关联",
+    "active": "本地",
+    "refresh": "刷新",
+    "root": "根目录",
+    "empty": "这里没有支持的文档或子文件夹。"
+  },
   "actions": {
     "new": "新建",
     "new_doc": "新建文档",

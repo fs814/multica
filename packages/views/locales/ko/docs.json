@@ -2,6 +2,23 @@
   "untitled": "제목 없음",
   "version_number": "v{{number}}",
   "kb": "문서",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "연결된 폴더",
+    "workspace": "워크스페이스 문서",
+    "add": "폴더 연결",
+    "local": "로컬 폴더",
+    "browse": "찾아보기",
+    "remote": "GitHub 또는 Gitee 공개 폴더 URL",
+    "invalid": "GitHub 또는 Gitee 저장소나 폴더의 HTTPS URL을 입력하세요.",
+    "hint": "로컬 폴더가 없으면 Git 폴더를 엽니다. 문서는 읽기 전용이며 연결 정보는 이 기기에 저장됩니다.",
+    "browser": "공개 Git 폴더를 연결해 읽을 수 있습니다. 로컬 폴더는 데스크톱 앱에서 연결하세요.",
+    "unlink": "연결 해제",
+    "active": "로컬",
+    "refresh": "새로 고침",
+    "root": "루트",
+    "empty": "지원되는 문서나 폴더가 없습니다."
+  },
   "actions": {
     "new": "새로 만들기",
     "new_doc": "새 문서",

@@ -294,6 +294,16 @@ vi.mock("../issues/components", () => ({
   LabelPicker: () => <div data-testid="label-picker" />,
 }));
 
+// Exercise Center draft handling independently of desktop machine discovery.
+vi.mock("./issue-machine-picker", () => ({
+  useIssueMachineTarget: () => ({
+    localExecution: false,
+    executionBlocked: false,
+    validateBoundTarget: async () => {},
+  }),
+  IssueMachinePicker: () => null,
+}));
+
 vi.mock("./quick-assignee-bar", () => ({
   QuickAssigneeBar: ({
     assigneeId,

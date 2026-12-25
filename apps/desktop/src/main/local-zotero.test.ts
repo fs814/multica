@@ -5,6 +5,7 @@ import { setupLocalZotero } from "./local-zotero";
 
 const mocks = vi.hoisted(() => ({
   handlers: new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>(),
+  attachments: vi.fn(), pdfPath: vi.fn(), launch: vi.fn(),
   organizeFile: vi.fn(), importFile: vi.fn(), trashFile: vi.fn(), renameFile: vi.fn(), showItemInFolder: vi.fn(), openPath: vi.fn(async () => ""), pathOf: vi.fn(() => "/x/a.pdf"),
 }));
 vi.mock("electron", () => ({
@@ -12,10 +13,11 @@ vi.mock("electron", () => ({
   app: { getPath: () => "/tmp/user-data" },
   shell: { trashItem: vi.fn(), showItemInFolder: mocks.showItemInFolder, openPath: mocks.openPath },
 }));
+vi.mock("./zathura", () => ({ openInZathura: mocks.launch }));
 vi.mock("./zotero-library", () => ({
   sharedKeyFile: () => "/tmp/key.json",
   ZoteroLibrary: class {
-    client = { status: vi.fn(), authorize: vi.fn() };
+    client = { status: vi.fn(), authorize: vi.fn(), attachments: mocks.attachments, pdfPath: mocks.pdfPath };
     list = vi.fn();
     collections = vi.fn();
     ensureCollection = vi.fn();
@@ -34,13 +36,27 @@ describe("Zotero native boundary", () => {
     const webContents = { mainFrame: {} };
     setupLocalZotero(() => ({ webContents }) as BrowserWindow);
     expect([...mocks.handlers.keys()].sort()).toEqual([
-      "local-zotero:authorize", "local-zotero:collections", "local-zotero:ensure-collection", "local-zotero:import",
-      "local-zotero:list", "local-zotero:organize", "local-zotero:preview", "local-zotero:rename", "local-zotero:reveal", "local-zotero:status", "local-zotero:trash",
+      "local-zotero:attachments", "local-zotero:authorize", "local-zotero:collections", "local-zotero:ensure-collection", "local-zotero:import",
+      "local-zotero:list", "local-zotero:open-pdf", "local-zotero:organize", "local-zotero:preview", "local-zotero:rename", "local-zotero:reveal", "local-zotero:status", "local-zotero:trash",
     ]);
     for (const handler of mocks.handlers.values()) {
       expect(() => handler({ sender: {} } as IpcMainInvokeEvent, "x")).toThrow("main Desktop window");
       expect(() => handler({ sender: webContents, senderFrame: {} } as IpcMainInvokeEvent, "x")).toThrow("main Desktop window");
     }
+  });
+
+  it("resolves a library key before handing a PDF to Zathura", async () => {
+    const webContents = { mainFrame: {} };
+    setupLocalZotero(() => ({ webContents }) as BrowserWindow);
+    const event = { sender: webContents, senderFrame: webContents.mainFrame } as IpcMainInvokeEvent;
+    mocks.handlers.get("local-zotero:attachments")!(event);
+    expect(mocks.attachments).toHaveBeenCalledOnce();
+    const open = mocks.handlers.get("local-zotero:open-pdf")!;
+    expect(() => open(event, { path: "file.pdf" })).toThrow("Invalid attachment key");
+    mocks.pdfPath.mockResolvedValueOnce("/trusted/test.pdf");
+    await open(event, "AA123456");
+    expect(mocks.pdfPath).toHaveBeenCalledWith("AA123456");
+    expect(mocks.launch).toHaveBeenCalledWith("/trusted/test.pdf");
   });
 
   it("passes only string ids and a strict boolean for trashing", () => {
@@ -49,7 +65,11 @@ describe("Zotero native boundary", () => {
     const event = { sender: webContents, senderFrame: webContents.mainFrame } as IpcMainInvokeEvent;
     const organize = mocks.handlers.get("local-zotero:organize")!;
     organize(event, "id1", "Papers/AI", true);
-    expect(mocks.organizeFile).toHaveBeenCalledWith("id1", "Papers/AI");
+    expect(mocks.organizeFile).toHaveBeenCalledWith("id1", "Papers/AI", true);
+    organize(event, "id2", "Papers", "true");
+    organize(event, "id3", "Papers");
+    expect(mocks.organizeFile).toHaveBeenCalledWith("id2", "Papers", false);
+    expect(mocks.organizeFile).toHaveBeenCalledWith("id3", "Papers", false);
     expect(() => organize(event, { path: "file" }, "AI")).toThrow("Invalid file id");
     expect(() => organize(event, "id1", { library: 2 })).toThrow("Invalid collection");
     const importHandler = mocks.handlers.get("local-zotero:import")!;

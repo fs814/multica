@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { app, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { openInZathura } from "./zathura";
 import { sharedKeyFile, ZoteroLibrary } from "./zotero-library";
 
 /** WeChat 3.x for Windows keeps a custom "file location" in this ini (MyDocument: = default). */
@@ -37,6 +38,14 @@ export function setupLocalZotero(windowGetter: () => BrowserWindow | null): void
     return value;
   };
   ipcMain.handle("local-zotero:list", (event) => { requireMainRenderer(event); return library.list(); });
+  ipcMain.handle("local-zotero:attachments", (event) => {
+    requireMainRenderer(event);
+    return library.client.attachments();
+  });
+  ipcMain.handle("local-zotero:open-pdf", (event, key: unknown) => {
+    requireMainRenderer(event);
+    return library.client.pdfPath(text(key, "attachment key")).then(openInZathura);
+  });
   ipcMain.handle("local-zotero:status", (event) => { requireMainRenderer(event); return library.client.status(); });
   ipcMain.handle("local-zotero:authorize", (event) => { requireMainRenderer(event); return library.client.authorize(); });
   ipcMain.handle("local-zotero:collections", (event) => { requireMainRenderer(event); return library.collections(); });
@@ -48,9 +57,9 @@ export function setupLocalZotero(windowGetter: () => BrowserWindow | null): void
     requireMainRenderer(event);
     return library.importFile(text(id, "file id"), text(collectionKey, "collection"), trashOriginal === true);
   });
-  ipcMain.handle("local-zotero:organize", (event, id: unknown, collection: unknown) => {
+  ipcMain.handle("local-zotero:organize", (event, id: unknown, collection: unknown, trashOriginal: unknown) => {
     requireMainRenderer(event);
-    return library.organizeFile(text(id, "file id"), text(collection, "collection"));
+    return library.organizeFile(text(id, "file id"), text(collection, "collection"), trashOriginal === true);
   });
   ipcMain.handle("local-zotero:preview", (event, id: unknown) => {
     requireMainRenderer(event);

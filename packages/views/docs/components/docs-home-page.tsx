@@ -21,15 +21,20 @@ import { AppLink } from "../../navigation";
 import { useT } from "../../i18n";
 import { usePrefetchDoc, useWarmDocPage } from "./use-prefetch-doc";
 import { DocNameDialog, useNewDoc, type DocNameForm } from "./doc-tree";
+import type { DocFolderBridge } from "@multica/core/docs/linked-folders";
+import { LinkedFolders } from "./linked-folders";
 import { DocsIntro } from "./docs-intro";
 
 export function DocsHomePage({
   folderId = null,
+  folderBridge,
 }: {
+  folderBridge?: DocFolderBridge;
   folderId?: string | null;
 }) {
   const { t } = useT("docs");
   const wsId = useWorkspaceId();
+  const [linked, setLinked] = useState(false);
   const p = useWorkspacePaths();
   const docsTreeVisible = useV1DocsTreeVisible();
   const tree = useQuery(docTreeOptions(wsId));
@@ -189,7 +194,7 @@ export function DocsHomePage({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader leading={docsTreeVisible ? false : undefined}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {folder?.visibility === "private" && (
             <Lock className="size-3.5 shrink-0 text-faint-foreground" />
           )}
@@ -199,8 +204,16 @@ export function DocsHomePage({
             </h1>
           </TruncatedTooltip>
         </div>
+        {!folderId && (
+          <Button type="button" size="sm" variant={linked ? "secondary" : "outline"}
+            aria-pressed={linked} onClick={() => setLinked(value => !value)}>
+            <Folder />{linked ? t($ => $.linked.workspace) : t($ => $.linked.title)}
+          </Button>
+        )}
       </PageHeader>
-      {body ? (
+      {linked && !folderId ? (
+        <LinkedFolders key={wsId} workspace={wsId} bridge={folderBridge} />
+      ) : body ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">{body}</div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto p-6">

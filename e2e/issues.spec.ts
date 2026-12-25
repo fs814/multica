@@ -154,6 +154,22 @@ test.describe("Issues", () => {
     await expect(page.locator("text=Properties")).toBeVisible();
   });
 
+  test("the compact issue dialog keeps the description editable above machine settings", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole("button", { name: "New issue" }).first().click();
+    const dialog = page.getByRole("dialog");
+    const description = dialog.getByRole("textbox", { name: /Add description/ });
+    await expect(description).toBeInViewport();
+    await description.click();
+    await page.keyboard.insertText("Steps to reproduce");
+    await expect(description).toHaveText("Steps to reproduce");
+    await page.setViewportSize({ width: 900, height: 440 });
+    await expect(description).toBeInViewport();
+    const create = dialog.getByRole("button", { name: "Create issue" });
+    await create.scrollIntoViewIfNeeded();
+    await expect(create).toBeInViewport({ ratio: 1 });
+  });
+
   test("narrow issue creation keeps writing space and the footer above the keyboard", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.keyboard.press("c");

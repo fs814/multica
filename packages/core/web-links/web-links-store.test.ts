@@ -37,6 +37,28 @@ it("persists edits and deletion and isolates links across workspace switches", a
   expect(own()).toEqual([]);
 });
 
+it("saves new search results once and reveals the matching collection in this workspace", async () => {
+  const { save, toggleCategory, saveResults } = useWebLinksStore.getState();
+  save({ id: "existing", name: "Home", url: "https://home.example", category: "Code" });
+  toggleCategory("Code");
+  toggleCategory("Other");
+  const docs = { name: "Docs", url: "https://docs.example", category: " code " };
+  expect(() => saveResults([docs, { ...docs, url: "javascript:alert(1)" }])).toThrow();
+  expect(own()).toHaveLength(1);
+  saveResults([docs, { ...docs, url: "https://docs.example/", name: "Duplicate" },
+    { ...docs, url: "https://home.example" }]);
+  setCurrentWorkspace("other", "b");
+  await Promise.resolve();
+  expect(own()).toEqual([]);
+  setCurrentWorkspace("web-test", "a");
+  await Promise.resolve();
+  expect(own()).toEqual([
+    { id: "existing", name: "Home", url: "https://home.example/", category: "Code" },
+    { id: expect.any(String), name: "Docs", url: "https://docs.example/", category: "Code" },
+  ]);
+  expect(useWebLinksStore.getState().collapsed).toEqual(["Other"]);
+});
+
 it("offers the default services once per workspace and keeps deletions and edits", async () => {
   setCurrentWorkspace("fresh", "c");
   await Promise.resolve();

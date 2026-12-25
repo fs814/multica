@@ -2,6 +2,23 @@
   "untitled": "Untitled",
   "version_number": "v{{number}}",
   "kb": "Docs",
+  "linked": {
+    "path_example": "~/projects/example/docs",
+    "title": "Linked folders",
+    "workspace": "Workspace docs",
+    "add": "Link folder",
+    "local": "Local folder",
+    "browse": "Browse",
+    "remote": "Public GitHub or Gitee folder URL",
+    "invalid": "Use a GitHub or Gitee HTTPS repository or folder URL.",
+    "hint": "Desktop reads the local folder first. If it’s missing, Docs opens the Git folder. Links are read-only and saved on this device.",
+    "browser": "Link a public Git folder to read it here. Use Multica Desktop to pair it with a local folder.",
+    "unlink": "Unlink",
+    "active": "Local",
+    "refresh": "Refresh",
+    "root": "Root",
+    "empty": "No supported documents or folders here."
+  },
   "actions": {
     "new": "New",
     "new_doc": "New doc",
