@@ -94,7 +94,7 @@ func TestDesktopSnapshotRequiresConfiguredLiveOwnerSession(t *testing.T) {
 
 func TestDesktopMiddlewareRejectsSpoofedOwner(t *testing.T) {
 	a := desktopAuthority{owner: desktopOwner, lookup: func(context.Context, string) (string, error) { return "recovery@example.test", nil }}
-	h := middleware.Auth(nil, nil, nil, nil)(snapshotHandler(a.authorize, func(context.Context) ([]byte, error) { return fixture(t, nil), nil }))
+	h := middleware.Auth(nil, nil, nil)(snapshotHandler(a.authorize, func(context.Context) ([]byte, error) { return fixture(t, nil), nil }))
 	for _, tc := range []struct {
 		token string
 		code  int
@@ -161,7 +161,7 @@ func TestDesktopImportBindsStatusWithoutRecoveryToken(t *testing.T) {
 	// Simulate restart with a fresh handler and a replaced user table. Only the
 	// already authorized job is readable; the old session cannot export again.
 	_, restartedStatus := managedHandlers(root, nil, a.authorize, a.authorizeStatus, a.bindStatus)
-	status = middleware.Auth(nil, nil, nil, nil)(restartedStatus).ServeHTTP
+	status = middleware.Auth(nil, nil, nil)(restartedStatus).ServeHTTP
 	check := func(session, jobID string, expected int) {
 		t.Helper()
 		w := httptest.NewRecorder()

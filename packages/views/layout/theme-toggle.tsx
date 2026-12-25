@@ -1,5 +1,5 @@
 "use client";
-import { Sun, Moon } from "lucide-react";
+import { Sun, Moon } from "@multica/ui/icons";
 import { Button } from "@multica/ui/components/ui/button";
 import { useTheme } from "@multica/ui/components/common/theme-provider";
 import { useT } from "../i18n";
@@ -8,8 +8,8 @@ export function ThemeToggle() {
   const { t } = useT("settings");
   const dark = resolvedTheme === "dark";
   const label = dark
-    ? t(($) => $.preferences.theme.light)
-    : t(($) => $.preferences.theme.dark);
+    ? t(($) => $.appearance.mode.light)
+    : t(($) => $.appearance.mode.dark);
   return (
     <Button
       variant="ghost"

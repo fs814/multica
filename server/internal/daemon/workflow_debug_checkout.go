@@ -55,5 +55,6 @@ func (d *Daemon) reportDebugCheckoutEvidence(ctx context.Context, task Task, wor
 		return nil
 	}
 	evidence := debugCheckoutEvidence(ctx, workdir, phase)
-	return d.client.ReportTaskMessages(ctx, task.ID, []TaskMessageData{{Seq: int(seq.Add(1)), Type: "text", Content: "Draft trial checkout observation: " + string(evidence), CreatedAt: time.Now()}})
+	_, err := d.client.ReportTaskMessages(ctx, task.ID, []TaskMessageData{{Seq: int(seq.Add(1)), Type: "text", Content: "Draft trial checkout observation: " + string(evidence), CreatedAt: time.Now()}}, 0)
+	return err
 }

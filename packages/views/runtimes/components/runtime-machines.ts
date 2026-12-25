@@ -1,5 +1,5 @@
 import { splitRuntimeName, runtimeMachineId, runtimeDeviceName, machineTitle } from "@multica/core/runtimes";
-export { splitRuntimeName, sharedCustomName } from "@multica/core/runtimes";
+export { runtimeMachineId, splitRuntimeName, sharedCustomName } from "@multica/core/runtimes";
 import { deriveRuntimeHealth, type RuntimeHealth } from "@multica/core/runtimes";
 import type { AgentRuntime } from "@multica/core/types";
 import { formatDeviceInfo } from "../utils";

@@ -1,5 +1,1 @@
-import { AppsPage } from "@multica/views/apps";
-
-export default function AppsRoute() {
-  return <AppsPage />;
-}
+export { AppsPage as default } from "@multica/views/apps";

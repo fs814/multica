@@ -335,7 +335,7 @@ func (d *Daemon) localCapabilitiesHandler() http.HandlerFunc {
 			http.Error(w, "local skill discovery failed: "+err.Error(), 500)
 			return
 		}
-		mcpServers, mcpSupported, err := listRuntimeLocalMcpServers(provider)
+		mcpServers, mcpSupported, err := listRuntimeLocalMcpServers(provider, "")
 		if err != nil {
 			http.Error(w, "local MCP discovery failed: "+err.Error(), 500)
 			return

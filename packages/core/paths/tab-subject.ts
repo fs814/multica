@@ -18,6 +18,8 @@ import { pageForSegment, type WorkspacePageKey } from "./route-icons";
 
 export type TabActorType = "agent" | "member" | "squad";
 
+const INBOX_VIEWS = ["inbox", "waiting", "snoozed", "archived"] as const;
+
 export type TabSubject =
   /** A collection or tool page with no specific resource. */
   | { kind: "page"; page: WorkspacePageKey }
@@ -46,6 +48,10 @@ export type TabSubject =
   /** A single skill detail. */
   | { kind: "skill"; id: string }
   | { kind: "webSite"; id: string }
+  | { kind: "doc"; id: string }
+  | { kind: "docFolder"; id: string }
+  /** One app's page, addressed by its toolkit slug. */
+  | { kind: "app"; slug: string }
   /** A runtime machine detail. */
   | { kind: "machine"; machineId: string }
   /** A runtime nested under a machine. */
@@ -54,9 +60,10 @@ export type TabSubject =
   | { kind: "attachment"; id: string; filename: string | null }
   /**
    * The Inbox container; `selectedKey` is the `?issue=` selection or null,
-   * `archived` is the `?view=archived` sub-list (its own list/cache).
+   * `view` the `?view=` tab: the live Inbox, Waiting, Snoozed, or Archived
+   * (each its own list/cache).
    */
-  | { kind: "inbox"; selectedKey: string | null; archived: boolean }
+  | { kind: "inbox"; selectedKey: string | null; view: (typeof INBOX_VIEWS)[number] }
   /** The Chat container; `sessionId` is the `?session=` selection or null. */
   | { kind: "chat"; sessionId: string | null }
   /** A creation flow that has not produced a resource yet. */
@@ -128,7 +135,7 @@ export function parseTabSubject(url: string): TabSubject {
       return {
         kind: "inbox",
         selectedKey: query.get("issue") || null,
-        archived: query.get("view") === "archived",
+        view: INBOX_VIEWS.find((view) => view === query.get("view")) ?? "inbox",
       };
     case "chat":
       return { kind: "chat", sessionId: query.get("session") || null };
@@ -141,8 +148,15 @@ export function parseTabSubject(url: string): TabSubject {
       return { kind: "machine", machineId: id };
     case "web":
       return id ? { kind: "webSite", id } : { kind: "page", page: "web" };
+    case "docs":
+      if (id === "folders") {
+        return segments[3] ? { kind: "docFolder", id: segments[3] } : { kind: "unknown" };
+      }
+      return id ? { kind: "doc", id } : { kind: "page", page: "docs" };
     case "skills":
       return id ? { kind: "skill", id } : { kind: "page", page: "skills" };
+    case "apps":
+      return id ? { kind: "app", slug: id } : { kind: "page", page: "apps" };
     case "settings":
       return { kind: "page", page: "settings" };
     case "attachments":
@@ -189,6 +203,12 @@ export function tabSubjectKey(subject: TabSubject): string {
       return `skill:${subject.id}`;
     case "webSite":
       return `web-site:${subject.id}`;
+    case "doc":
+      return `doc:${subject.id}`;
+    case "docFolder":
+      return `docFolder:${subject.id}`;
+    case "app":
+      return `app:${subject.slug}`;
     case "machine":
       return `machine:${subject.machineId}`;
     case "runtime":
@@ -196,7 +216,7 @@ export function tabSubjectKey(subject: TabSubject): string {
     case "attachment":
       return `attachment:${subject.id}:${subject.filename ?? ""}`;
     case "inbox":
-      return `inbox:${subject.archived ? "archived" : "inbox"}:${subject.selectedKey ?? ""}`;
+      return `inbox:${subject.view}:${subject.selectedKey ?? ""}`;
     case "chat":
       return `chat:${subject.sessionId ?? ""}`;
     case "flow":

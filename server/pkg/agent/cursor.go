@@ -63,7 +63,7 @@ func (b *cursorBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 	var supplements *cursorSupplementSession
 	var supplementErr error
 	if opts.EnableTaskSupplement {
-		supplements, supplementErr = startCursorSupplementSession(runCtx, opts.Cwd, opts.CursorHookCommand, b.cfg.Logger)
+		supplements, supplementErr = startCursorSupplementSession(runCtx, opts.Cwd, opts.SupplementHookCommand, b.cfg.Logger)
 		if supplementErr != nil {
 			b.cfg.Logger.Warn("cursor additional messages unavailable for this run", "error", supplementErr)
 			supplements = nil
@@ -365,12 +365,11 @@ func (b *cursorBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 		}
 
 		background.Close()
-		exitErr := cmd.Wait()
+		exitErr := waitOwnedProcessTree(cmd)
 		var stoppedAt time.Time
 		if opts.RequireProcessStopProof && cmd.ProcessState != nil && background.stopConfirmed() && waitProcessGroupGone(cmd, 2*time.Second) {
 			stoppedAt = time.Now().UTC()
 		}
-		releaseProcessGroup(cmd)
 		supplements.close()
 		duration := time.Since(startTime)
 

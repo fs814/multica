@@ -18,6 +18,7 @@ import { AgentsPage } from "./agents-page";
 // state on those queries.
 
 const mocks = vi.hoisted(() => ({
+  v1Enabled: false,
   agents: [] as Agent[],
   agentsLoading: false,
   runCounts: [] as Array<{ agent_id: string; run_count: number }>,
@@ -31,7 +32,7 @@ const mocks = vi.hoisted(() => ({
     loading: false,
   },
   viewState: {
-    scope: "all",
+    scope: "all" as string | null,
     sortField: "lastActive" as string,
     sortDirection: "desc" as string,
     hiddenColumns: ["created"] as string[],
@@ -68,9 +69,10 @@ vi.mock("@tanstack/react-query", () => ({
     if (key === "agent-run-counts") {
       return { data: mocks.runCounts, isPending: mocks.runCountsPending };
     }
-    return { data: [], isLoading: false, isPending: false };
+    return { data: [], isLoading: false, isPending: false, isSuccess: true };
   },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  queryOptions: <T,>(options: T) => options,
 }));
 
 // The list virtualizes; render every row so DOM order reflects sort order.
@@ -87,6 +89,12 @@ vi.mock("@tanstack/react-virtual", () => ({
     getTotalSize: () => count * 64,
   }),
 }));
+
+vi.mock("../../layout/app-shell-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../layout/app-shell-context")>()),
+  useAppShell: () => (mocks.v1Enabled ? { v1Enabled: true } : null),
+}));
+vi.mock("../../layout/v1-section-tabs", () => ({ V1AgentsDirectoryTabs: () => null }));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -176,7 +184,6 @@ const BASE_AGENT: Agent = {
   runtime_id: "runtime-1",
   name: "Base Agent",
   description: "",
-  instructions: "",
   avatar_url: null,
   runtime_mode: "cloud",
   runtime_config: {},
@@ -253,6 +260,7 @@ beforeEach(() => {
   mocks.runCountsPending = false;
   mocks.activity = { byAgent: new Map(), loading: false };
   mocks.presence = { byAgent: new Map(), loading: false };
+  mocks.v1Enabled = false;
   mocks.viewState.scope = "all";
   mocks.viewState.sortField = "lastActive";
   mocks.viewState.sortDirection = "desc";
@@ -265,6 +273,18 @@ beforeEach(() => {
     models: [],
     access: [],
   };
+});
+
+describe("AgentsPage default scope", () => {
+  it.each([
+    [true, "All agents"],
+    [false, "My agents"],
+  ])("opens on the layout's default until a scope is picked (1.0: %s)", (v1Enabled, title) => {
+    mocks.viewState.scope = null;
+    mocks.v1Enabled = v1Enabled;
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+  });
 });
 
 describe("AgentsPage listReady gate", () => {
@@ -345,10 +365,12 @@ describe("AgentsPage listReady gate", () => {
     const header = screen.getByRole("banner");
     expect(within(header).getByTestId("agent-list-filter")).toBeInTheDocument();
     expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(0);
-    expect(screen.queryByText("No agents yet")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Hire your first AI teammate" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows the empty state without blocking on auxiliary queries when there are no agents", () => {
+  it("introduces agents without blocking on auxiliary queries when there are none", () => {
     mocks.agents = [];
     // All auxiliary queries pending — the empty state must not wait on them.
     mocks.activity = { byAgent: new Map(), loading: true };
@@ -357,7 +379,17 @@ describe("AgentsPage listReady gate", () => {
 
     renderPage();
 
-    expect(screen.getByText("No agents yet")).toBeInTheDocument();
+    const intro = screen.getByRole("region", { name: "Hire your first AI teammate" });
+    expect(within(intro).getByRole("button", { name: "New agent" })).toBeInTheDocument();
+    expect(within(intro).getByRole("link", { name: /Read the docs/ })).toHaveAttribute(
+      "href",
+      "https://multica.ai/docs/agents",
+    );
+    const steps = within(intro).getByRole("list", { name: "Setup steps" });
+    expect(within(steps).getByRole("link", { name: "Connect" })).toHaveAttribute(
+      "href",
+      "/test-workspace/runtimes",
+    );
     expect(screen.queryByTestId("skeleton")).not.toBeInTheDocument();
   });
 });

@@ -57,7 +57,7 @@ func TestProjectMemoryOwnerAuthorizationMatrix(t *testing.T) {
 		return value
 	}
 	router := chi.NewRouter()
-	router.Use(middleware.DaemonAuth(testHandler.Queries, nil, nil, nil))
+	router.Use(middleware.DaemonAuth(testHandler.Queries, nil, nil))
 	router.Get("/runtimes/{runtimeId}/memory/next", testHandler.NextProjectMemoryWork)
 	router.Post("/runtimes/{runtimeId}/memory/{requestId}/result", testHandler.CompleteProjectMemoryWork)
 	base := "/runtimes/" + runtimeID + "/memory"

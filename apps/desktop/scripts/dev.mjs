@@ -46,6 +46,7 @@ const node = process.execPath;
 const devCli = createDevCliPath(repoRootFromScriptDir(here));
 run(node, [join(here, "bundle-cli.mjs"), "--dev-output", devCli]);
 process.env.MULTICA_DESKTOP_DEV_CLI = devCli;
+run(node, [join(here, "bundle-voice-engine.mjs")]);
 run(node, [join(here, "brand-dev-electron.mjs")]);
 
 const isWin = process.platform === "win32";

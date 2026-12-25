@@ -20,7 +20,7 @@ import (
 
 func TestManualAuthRejectsSpoofedHeaders(t *testing.T) {
 	h, _ := fixture(t)
-	protected := middleware.Auth(nil, nil, nil, nil)(h)
+	protected := middleware.Auth(nil, nil, nil)(h)
 	for _, token := range []string{"", "invalid-session"} {
 		r := testutil.JSONRequest("POST", Prefix+"/info", "{}")
 		r.Header.Set("X-User-ID", h.config.Owner)
@@ -74,7 +74,7 @@ func TestManualAuthenticatedRoundTrip(t *testing.T) {
 		}
 		r := testutil.JSONRequest("POST", Prefix+"/"+action, input)
 		r.Header.Set("Authorization", "Bearer "+token)
-		protected := middleware.Auth(nil, nil, nil, nil)(h)
+		protected := middleware.Auth(nil, nil, nil)(h)
 		response := testutil.Call(t, protected.ServeHTTP, r).Want(status)
 		if output != nil {
 			response.JSON(output)

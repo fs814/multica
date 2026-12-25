@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/workflow"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
+	"github.com/multica-ai/multica/server/pkg/protocol"
 	"net/http"
 	"strings"
 	"time"
@@ -118,7 +119,7 @@ func (h *Handler) handleWorkflowDebugTask(w http.ResponseWriter, r *http.Request
 				retired = req.RetiredSessionID
 				raw, _ = json.Marshal(req)
 			} else {
-				var req TaskFailRequest
+				var req protocol.TaskFailRequest
 				if err := decode(&req); err != nil {
 					return err
 				}
@@ -207,7 +208,7 @@ func (h *Handler) handleWorkflowDebugTask(w http.ResponseWriter, r *http.Request
 				if len(u.Model) > 128 || len(u.Provider) > 64 || strings.ContainsAny(u.Model+u.Provider, "\n\r\x00") {
 					return &workflow.EngineError{Code: "debug_bad_request", Message: "invalid usage identity"}
 				}
-				if err := q.UpsertTaskUsage(ctx, db.UpsertTaskUsageParams{TaskID: taskID, Provider: normalizeProvider(u.Provider), Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, CostUsdTicks: authoritativeCostTicks(u.CostUSDTicks)}); err != nil {
+				if _, err := q.UpsertTaskUsage(ctx, db.UpsertTaskUsageParams{TaskID: taskID, Provider: normalizeProvider(u.Provider), Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, CostUsdTicks: authoritativeCostTicks(u.CostUSDTicks)}); err != nil {
 					return err
 				}
 			}

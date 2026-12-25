@@ -42,7 +42,7 @@ func TestNoTaskClaimsAllTransports(t *testing.T) {
 			if _, err := d.client.claimDebugTask(ctx, "runtime"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := d.ClaimTasksWSFirst(ctx, "daemon", []string{"runtime"}, 1); err != nil {
+			if _, _, err := d.ClaimTasksWSFirst(ctx, "daemon", []string{"runtime"}, 1); err != nil {
 				t.Fatal(err)
 			}
 			generation := d.wsRPC.attach(func(frame []byte) (*wsOutbound, error) {
@@ -59,7 +59,7 @@ func TestNoTaskClaimsAllTransports(t *testing.T) {
 				return &wsOutbound{data: frame}, nil
 			})
 			d.wsRPC.markRPCV1Supported(generation)
-			if _, err := d.ClaimTasksWSFirst(ctx, "daemon", []string{"runtime"}, 1); err != nil {
+			if _, _, err := d.ClaimTasksWSFirst(ctx, "daemon", []string{"runtime"}, 1); err != nil {
 				t.Fatal(err)
 			}
 			if disabled {

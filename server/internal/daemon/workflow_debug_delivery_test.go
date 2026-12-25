@@ -87,7 +87,7 @@ func TestDebugDeliverySurvivesRestartAndLostReceiptResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err := client.ReportTaskMessages(ctx, taskID, []TaskMessageData{{Seq: 1, Type: "text", Content: "final controlled log", CreatedAt: time.Now()}}); err == nil {
+	if _, err := client.ReportTaskMessages(ctx, taskID, []TaskMessageData{{Seq: 1, Type: "text", Content: "final controlled log", CreatedAt: time.Now()}}, 0); err == nil {
 		t.Fatal("offline delivery should remain pending")
 	}
 	// Direct post avoids the ordinary six-minute terminal retry schedule while
@@ -145,7 +145,7 @@ func TestDebugDeliveryDoesNotInventStopAfterCrash(t *testing.T) {
 	if err := client.registerDebugTask(task); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.ReportTaskMessages(context.Background(), task.ID, []TaskMessageData{{Seq: 1, Type: "text"}}); err != nil {
+	if _, err := client.ReportTaskMessages(context.Background(), task.ID, []TaskMessageData{{Seq: 1, Type: "text"}}, 0); err != nil {
 		t.Fatal(err)
 	}
 	resumed := NewClient(server.URL)

@@ -123,3 +123,22 @@ the obsolete comment-delivery table. Startup accepts its absence only when both
 retirement, still blocks migration. The upstream retirement is irreversible: its
 down file does not restore receipts. Restoring pre-retirement operation requires a
 verified backup, not removing the retirement ledger entry.
+
+## Upstream main integration after the fork’s 638
+
+The merge of upstream commit `7612381c1` preserves all existing SQL and
+migration names through 638. Each of the 416 incoming up/down pairs keeps
+its upstream SQL and relative order. Add 28 to the upstream number for
+611 through 1048 to get the corresponding fork number (639 through 1076).
+Gaps in the upstream sequence remain gaps here.
+
+The runner records full migration stems. A database that already applied
+these files under upstream names needs a reviewed schema and ledger
+reconciliation before changing distributions. Never replay both sequences.
+
+The incoming tables include inline primary keys and unique constraints.
+These build implicit indexes and fail the fork's new-migration rules in
+`TestMigrationNumericPrefixesStayUniqueAfterLegacySet`,
+`TestFrozenMigrationNegativeControls` and
+`TestNewMigrationsDoNotCreateImplicitIndexes`. Resolve the index build
+strategy and verify an upgrade in isolation before deploying this merge.

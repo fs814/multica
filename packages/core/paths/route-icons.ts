@@ -41,6 +41,7 @@ export type RouteIconName =
   | "AppWindow"
   | "Box"
   | "BookOpenText"
+  | "Plug"
   | "Settings"
   | "File"
   | "FileText"
@@ -72,9 +73,10 @@ export type NavLabelKey =
   | "tools"
   | "web"
   | "zotero"
-  | "apps"
   | "containers"
+  | "docs"
   | "skills"
+  | "apps"
   | "settings";
 
 /** Stable identifier for each workspace navigation page. */
@@ -98,9 +100,11 @@ export type WorkspacePageKey =
   | "tools"
   | "web"
   | "zotero"
-  | "apps"
+  | "localApps"
   | "containers"
+  | "docs"
   | "skills"
+  | "apps"
   | "settings";
 
 export interface WorkspacePage {
@@ -150,9 +154,11 @@ export const WORKSPACE_PAGES: Record<WorkspacePageKey, WorkspacePage> = {
   tools: { segment: "tools", icon: "Wrench", navKey: "tools" },
   web: { segment: "web", icon: "Globe", navKey: "web" },
   zotero: { segment: "zotero", icon: "BookCheck", navKey: "zotero" },
-  apps: { segment: "apps", icon: "AppWindow", navKey: "apps" },
+  localApps: { segment: "local-apps", icon: "AppWindow", navKey: "apps" },
   containers: { segment: "containers", icon: "Box", navKey: "containers" },
+  docs: { segment: "docs", icon: "FileText", navKey: "docs" },
   skills: { segment: "skills", icon: "BookOpenText", navKey: "skills" },
+  apps: { segment: "apps", icon: "Plug", navKey: "apps" },
   settings: { segment: "settings", icon: "Settings", navKey: "settings" },
 };
 

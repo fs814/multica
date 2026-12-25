@@ -28,7 +28,7 @@ describe("terminal scripts", () => {
 
 describe("openInTerminal", () => {
   it("macOS: opens a .command file with its default terminal", async () => {
-    const openPath = vi.fn(async () => "");
+    const openPath = vi.fn(async (_path: string) => "");
     await openInTerminal(["/usr/local/bin/docker", "exec", "-it", "web", "sh"], "web sh", { platform: "darwin", env: {}, openPath, dir });
     const file = openPath.mock.calls[0]![0] as string;
     expect(file).toMatch(/\.command$/);

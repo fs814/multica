@@ -16,7 +16,7 @@
  * loaded yet renders a stable type icon and a type label, never a wrong or
  * empty identity, and never borrows the Issues icon.
  */
-import type { IssueStatus, IssueStatusCategory } from "../types";
+import type { Issue, IssueStatus, IssueStatusCategory } from "../types";
 import { issueStatusCategory } from "../issues/status-category";
 import {
   WORKSPACE_PAGES,
@@ -49,7 +49,10 @@ export type TabLabelKey =
   | "agent"
   | "member"
   | "squad"
+  | "doc"
+  | "docFolder"
   | "skill"
+  | "app"
   | "machine"
   | "runtime"
   | "attachment"
@@ -82,8 +85,8 @@ export type InboxSelectionData =
  * pending (type-label + type-icon) presentation.
  */
 export interface TabEntityData {
+  issue?: Pick<Issue, "identifier" | "title" | "status" | "status_category">;
   webSite?: { name: string };
-  issue?: { identifier: string; title: string; status: IssueStatus };
   project?: { icon: string | null; title: string };
   autopilot?: { title: string };
   /**
@@ -97,6 +100,9 @@ export interface TabEntityData {
   /** Resolved display name for an actor subject. */
   actorName?: string;
   skill?: { name: string };
+  doc?: {title: string};
+  docFolder?: {title: string};
+  app?: { name: string };
   machine?: { name: string };
   runtime?: { name: string };
   /** Resolved chat session title (already includes the "New chat" fallback). */
@@ -212,10 +218,19 @@ export function resolveTabPresentation(
         visual: { kind: "actor", actorType: subject.actorType, id: subject.id },
         title: textOr(data.actorName, ACTOR_LABEL[subject.actorType]),
       };
+    case "doc":
+      return { visual: { kind: "icon", icon: "FileText" }, title: textOr(data.doc?.title, "doc") };
+    case "docFolder":
+      return { visual: { kind: "icon", icon: "FolderKanban" }, title: textOr(data.docFolder?.title, "docFolder") };
     case "skill":
       return {
         visual: { kind: "icon", icon: "BookOpenText" },
         title: textOr(data.skill?.name, "skill"),
+      };
+    case "app":
+      return {
+        visual: { kind: "icon", icon: "Plug" },
+        title: textOr(data.app?.name, "app"),
       };
     case "machine":
       return {

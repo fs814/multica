@@ -98,7 +98,7 @@ func TestReviewMemoryForeignDaemonHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 		routes := chi.NewRouter()
-		routes.Use(middleware.Auth(h.Queries, nil, nil, nil))
+		routes.Use(middleware.Auth(h.Queries, nil, nil))
 		routes.Use(middleware.RequireWorkspaceMember(h.Queries))
 		routes.Get("/api/projects/{id}/memory", h.ResolveProjectMemory)
 		routes.Post("/api/projects/{id}/memory/operations", h.SubmitProjectMemory)
@@ -116,7 +116,7 @@ func TestReviewMemoryForeignDaemonHTTP(t *testing.T) {
 		t.Log("actual Auth/RequireWorkspaceMember: forged headers stripped; current project allowed; other existing project read/write and A-B-A stale context rejected")
 	})
 	router := chi.NewRouter()
-	router.Use(middleware.DaemonAuth(h.Queries, nil, nil, nil))
+	router.Use(middleware.DaemonAuth(h.Queries, nil, nil))
 	router.Get("/api/daemon/runtimes/{runtimeId}/memory/next", h.NextProjectMemoryWork)
 	router.Post("/api/daemon/runtimes/{runtimeId}/memory/{requestId}/result", h.CompleteProjectMemoryWork)
 	url := "/api/daemon/runtimes/" + runtimeID + "/memory/next"

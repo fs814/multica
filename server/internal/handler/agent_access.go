@@ -2,11 +2,13 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/multica-ai/multica/server/internal/service"
+	"github.com/multica-ai/multica/server/internal/agentinvoke"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
@@ -85,12 +87,7 @@ func (h *Handler) canInvokeAgent(ctx context.Context, agent db.Agent, actorType,
 // delegation - rather than re-deriving the rule against the same tables here -
 // means there is one implementation to audit and one to fix.
 func (h *Handler) invokeAgentDecision(ctx context.Context, agent db.Agent, actorType, actorID, originatorUserID, workspaceID string) bool {
-	return service.AgentInvokePermitted(ctx, h.Queries, agent, service.InvokeActor{
-		ActorType:        actorType,
-		ActorID:          actorID,
-		OriginatorUserID: originatorUserID,
-		WorkspaceID:      workspaceID,
-	})
+	return agentinvoke.Allowed(ctx, h.Queries, agent, actorType, actorID, originatorUserID, workspaceID)
 }
 
 // canAccessPrivateAgent gates the VIEW surfaces (list/detail navigation, chat
@@ -197,6 +194,53 @@ func (h *Handler) invokeOriginatorFromRequest(r *http.Request, actorType, actorI
 		}
 	}
 	return ""
+}
+
+// requestRepresentsUser reports whether a request may reach data private to
+// userID. Human credentials (JWT, mul_ PAT) carry no X-Actor-Source and always
+// do. A task token carries its runtime owner's user id whoever triggered the
+// run, so it qualifies only for a live task that this same user started, with
+// an agent they own, on a runtime they still own.
+//
+// A missing task or runtime is a plain (false, nil); any other lookup error is
+// returned so the caller can tell an outage from a denial.
+func (h *Handler) requestRepresentsUser(r *http.Request, userID string, workspaceID pgtype.UUID) (bool, error) {
+	switch r.Header.Get("X-Actor-Source") {
+	case "":
+		return true, nil
+	case "task_token":
+	default:
+		return false, nil
+	}
+	notFound := func(err error) (bool, error) {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	taskID, err := util.ParseUUID(r.Header.Get("X-Task-ID"))
+	if err != nil {
+		return false, nil
+	}
+	task, err := h.Queries.GetAgentTask(r.Context(), taskID)
+	if err != nil {
+		return notFound(err)
+	}
+	if isTerminalTaskStatus(task.Status) ||
+		!task.OriginatorUserID.Valid || uuidToString(task.OriginatorUserID) != userID ||
+		uuidToString(task.AgentID) != r.Header.Get("X-Agent-ID") {
+		return false, nil
+	}
+	if run, ok := h.taskRun(r); !ok || !run.ActsAs(task.OriginatorUserID) {
+		return false, nil
+	}
+	runtime, err := h.Queries.GetAgentRuntimeForWorkspace(r.Context(), db.GetAgentRuntimeForWorkspaceParams{
+		ID: task.RuntimeID, WorkspaceID: workspaceID,
+	})
+	if err != nil {
+		return notFound(err)
+	}
+	return runtime.OwnerID.Valid && uuidToString(runtime.OwnerID) == userID, nil
 }
 
 // isTerminalTaskStatus reports whether a task has finished, in any of the three

@@ -30,7 +30,7 @@ func (d *Daemon) runScriptPipelineTask(ctx context.Context, task Task, logger *s
 		seq++
 		sendCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		if err := d.client.ReportTaskMessages(sendCtx, task.ID, []TaskMessageData{{Seq: seq, Type: "text", Content: text, CreatedAt: time.Now()}}); err != nil {
+		if _, err := d.client.ReportTaskMessages(sendCtx, task.ID, []TaskMessageData{{Seq: seq, Type: "text", Content: text, CreatedAt: time.Now()}}, 0); err != nil {
 			logger.Warn("script pipeline progress delivery failed", "error", err)
 		}
 	}

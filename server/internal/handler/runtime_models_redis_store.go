@@ -227,7 +227,7 @@ func (s *RedisModelListStore) PopPending(ctx context.Context, runtimeID string) 
 	return nil, nil
 }
 
-func (s *RedisModelListStore) Complete(ctx context.Context, id string, models []ModelEntry, unavailable []UnavailableModelEntry, supported bool, knotAgents []KnotAgentEntry) error {
+func (s *RedisModelListStore) Complete(ctx context.Context, id string, models []ModelEntry, unavailable []UnavailableModelEntry, supported bool, cachedAt *time.Time, knotAgents []KnotAgentEntry) error {
 	req, err := s.loadRequest(ctx, id)
 	if err != nil {
 		return err
@@ -240,6 +240,8 @@ func (s *RedisModelListStore) Complete(ctx context.Context, id string, models []
 	req.UnavailableModels = unavailable
 	req.Supported = supported
 	req.KnotAgents = knotAgents
+	req.Cached = cachedAt != nil
+	req.CachedAt = cachedAt
 	req.UpdatedAt = time.Now()
 	return s.persistRequest(ctx, req)
 }

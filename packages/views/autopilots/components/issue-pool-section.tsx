@@ -1,5 +1,6 @@
 "use client";
 
+import { issueRouteRef } from "@multica/core/paths";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Eye, Save } from "lucide-react";
@@ -346,7 +347,7 @@ export function IssuePoolSection({
           )}
           {previewPool.data.candidates.map((candidate) => (
             <div key={candidate.issue_id} className="flex items-center justify-between border-t pt-2 text-caption">
-              <a href={wsPaths.issueDetail(candidate.issue_id)} className="font-medium hover:underline">
+              <a href={wsPaths.issueDetail(issueRouteRef({ id: candidate.issue_id, identifier: null }))} className="font-medium hover:underline">
                 {candidate.title}
               </a>
               <span className="text-muted-foreground">
@@ -370,7 +371,7 @@ export function IssuePoolSection({
               key={cycle.id}
               cycle={cycle}
               canWrite={canWrite}
-              issueHref={wsPaths.issueDetail}
+              issueHref={(id) => wsPaths.issueDetail(issueRouteRef({ id, identifier: null }))}
               workflowHref={wsPaths.workflowRunDetail}
               onReview={async (decisions) => {
                 await review.mutateAsync({ autopilotId, cycleId: cycle.id, decisions });

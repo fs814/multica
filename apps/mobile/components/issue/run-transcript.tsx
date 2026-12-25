@@ -66,7 +66,7 @@ export function RunTranscript({
         </View>
       }
       ListEmptyComponent={
-        diagnostics ? null : (
+        diagnostics ? undefined : (
           <View className="items-center rounded-lg border border-dashed border-border px-4 py-8">
             <Text className="text-sm text-muted-foreground">
               {t("runs.transcript.empty")}

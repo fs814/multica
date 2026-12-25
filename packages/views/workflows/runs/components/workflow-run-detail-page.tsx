@@ -1,5 +1,6 @@
 "use client";
 
+import { issueRouteRef } from "@multica/core/paths";
 import { WorkflowRunInstanceActions } from "./workflow-run-instance-actions";
 import { WorkflowRunGraph } from "./workflow-run-graph";
 import { useEffect, useState } from "react";
@@ -457,7 +458,7 @@ export function WorkflowRunPresentation({
             </dl>
             {run.issue_id ? (
               <AppLink
-                href={wsPaths.issueDetail(run.issue_id)}
+                href={wsPaths.issueDetail(issueRouteRef({ id: run.issue_id, identifier: null }))}
                 className="self-start text-caption text-muted-foreground underline decoration-muted-foreground/30 underline-offset-4 transition-colors hover:text-foreground"
               >
                 {t(($) => $.runs.detail.issue_link)}

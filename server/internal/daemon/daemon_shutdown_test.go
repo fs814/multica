@@ -50,7 +50,7 @@ func TestHandleTaskDaemonShutdownPreservesRetryAndCompletedResults(t *testing.T)
 				}
 				return result, nil
 			})
-			d.handleTask(ctx, Task{ID: "shutdown-task", RuntimeID: "rt-1"}, 0)
+			d.handleTask(ctx, Task{ID: "shutdown-task", RuntimeID: "rt-1"}, newTestTaskSlot(0))
 			if status == "completed" {
 				if completes.Load() != 1 || failed.Load() != nil {
 					t.Fatalf("completed result was lost during shutdown: completes=%d, failure=%v", completes.Load(), failed.Load())

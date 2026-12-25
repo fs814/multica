@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Clock,
   Code,
   Pause,
-  Plus,
   Webhook,
   Zap,
 } from "@multica/ui/icons";
@@ -19,12 +18,18 @@ import {
   type AutopilotScope,
   type AutopilotSortField,
 } from "@multica/core/autopilots/stores";
+import { isRunSkippedByLimit } from "@multica/core/billing";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { useActorName } from "@multica/core/workspace/hooks";
 import type { Autopilot } from "@multica/core/types";
 import { Button } from "@multica/ui/components/ui/button";
 import { WorkspaceWakeups } from "./workspace-wakeups";
+import {
+  AutopilotLimitBanner,
+  useAutopilotLimit,
+  useFormatLimitDate,
+} from "../../billing/autopilot-limit";
 import { useNavigation } from "../../navigation";
 import { ActorAvatar } from "../../common/actor-avatar";
 import { formatInTimeZone } from "../../common/format-in-time-zone";
@@ -36,6 +41,7 @@ import {
   CollectionResetButton,
   CollectionScopeItems,
 } from "../../layout/collection-page";
+import { useAppShell } from "../../layout/app-shell-context";
 import {
   CollectionDisplayMenu,
   CollectionEmptyValue,
@@ -44,18 +50,19 @@ import {
   type CollectionColumn,
   type CollectionSort,
 } from "../../layout/collection-list";
-import { AutopilotDialog } from "./autopilot-dialog";
 import {
   AutopilotFilterMenu,
-  actorFilterValue,
   countActiveFilterDimensions,
+  matchesAutopilotFilters,
 } from "./autopilot-list-toolbar";
 import {
   AutopilotBatchToolbar,
   AutopilotRowActions,
 } from "./autopilot-list-actions";
-import { AUTOPILOT_TEMPLATES, type AutopilotTemplate } from "./autopilot-templates";
 import { isWakeupsTab } from "./wakeups-tab";
+import { AutopilotsIntro } from "./autopilots-intro";
+import { useAutopilotCreate } from "./use-autopilot-create";
+import { V1AutomationPage } from "./v1-automation-page";
 import { useLocale, useT, useTimeAgo } from "../../i18n";
 
 // Cells
@@ -73,9 +80,11 @@ function NameCell({ autopilot }: { autopilot: Autopilot }) {
             title={
               autopilot.pause_reason === "agent_runtime_required"
                 ? t(($) => $.status.paused_runtime_required)
-                : t(($) => $.status.paused)
+                : autopilot.pause_reason === "project_archived"
+                  ? t(($) => $.status.paused_project_archived)
+                  : t(($) => $.status.paused)
             }
-            className="flex shrink-0 items-center text-amber-500"
+            className="flex shrink-0 items-center text-warning"
           >
             <Pause className="size-3" />
           </span>
@@ -137,13 +146,13 @@ function runStatusDotClass(status: string | null | undefined): string {
   switch (status) {
     case "completed":
     case "issue_created":
-      return "bg-emerald-500";
+      return "bg-success";
     case "failed":
-      return "bg-red-500";
+      return "bg-destructive";
     case "skipped":
-      return "bg-amber-500";
+      return "bg-warning";
     case "running":
-      return "bg-blue-500";
+      return "bg-info";
     default:
       return "bg-muted-foreground/40";
   }
@@ -177,13 +186,23 @@ function LastRunCell({ autopilot }: { autopilot: Autopilot }) {
   );
 }
 
-function NextRunCell({ autopilot }: { autopilot: Autopilot }) {
-  const { i18n } = useT("autopilots");
+function NextRunCell({
+  autopilot,
+  resumeAt,
+}: {
+  autopilot: Autopilot;
+  /** When a used-up allowance resets; runs due before that are skipped. */
+  resumeAt: string | null;
+}) {
+  const { t, i18n } = useT("autopilots");
+  const formatDate = useFormatLimitDate();
   const next = autopilot.next_run_at;
   if (!next) return <CollectionEmptyValue />;
   return (
     <span className="truncate tabular-nums">
-      {formatInTimeZone(next, undefined, i18n.language)}
+      {isRunSkippedByLimit(next, resumeAt)
+        ? t(($) => $.page.next_run_after, { date: formatDate(resumeAt) })
+        : formatInTimeZone(next, undefined, i18n.language)}
     </span>
   );
 }
@@ -203,6 +222,8 @@ function ModeCell({ autopilot }: { autopilot: Autopilot }) {
 export function AutopilotsPage() {
   const navigation = useNavigation();
   const wsId = useWorkspaceId();
+  const shell = useAppShell();
+  if (shell?.v1Enabled) return <V1AutomationPage key={wsId} />;
   if (isWakeupsTab(navigation.searchParams)) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
@@ -214,7 +235,6 @@ export function AutopilotsPage() {
 }
 
 function AutopilotList() {
-  const navigation = useNavigation();
   const { t } = useT("autopilots");
   const { t: tLayout } = useT("layout");
   const locale = useLocale();
@@ -229,10 +249,10 @@ function AutopilotList() {
     ...autopilotListOptions(wsId),
     enabled: !!wsId,
   });
+  const limit = useAutopilotLimit(wsId);
+  const resumeAt = limit.resumeAt;
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] =
-    useState<AutopilotTemplate | null>(null);
+  const { openCreate, dialog: createDialog } = useAutopilotCreate();
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -286,37 +306,7 @@ function AutopilotList() {
 
   // Visible rows: filters, then sort.
   const rows = useMemo<Autopilot[]>(() => {
-    const filtered = scopeRows.filter((a) => {
-      if (
-        filters.assignees.length > 0 &&
-        !filters.assignees.includes(
-          actorFilterValue(a.assignee_type, a.assignee_id),
-        )
-      ) {
-        return false;
-      }
-      if (
-        filters.modes.length > 0 &&
-        !filters.modes.includes(a.execution_mode)
-      ) {
-        return false;
-      }
-      if (
-        filters.triggerKinds.length > 0 &&
-        !(a.trigger_kinds ?? []).some((k) => filters.triggerKinds.includes(k))
-      ) {
-        return false;
-      }
-      if (
-        filters.creators.length > 0 &&
-        !filters.creators.includes(
-          actorFilterValue(a.created_by_type, a.created_by_id),
-        )
-      ) {
-        return false;
-      }
-      return true;
-    });
+    const filtered = scopeRows.filter((a) => matchesAutopilotFilters(a, filters));
 
     const dir = sortDirection === "asc" ? 1 : -1;
     filtered.sort((a, b) => {
@@ -386,7 +376,7 @@ function AutopilotList() {
         width: 128,
         sortKey: "nextRun",
         hideable: true,
-        cell: (a) => <NextRunCell autopilot={a} />,
+        cell: (a) => <NextRunCell autopilot={a} resumeAt={resumeAt} />,
       },
       {
         key: "mode",
@@ -415,7 +405,7 @@ function AutopilotList() {
         ),
       },
     ],
-    [t, locale],
+    [t, locale, resumeAt],
   );
 
   const sort: CollectionSort = {
@@ -425,25 +415,6 @@ function AutopilotList() {
     onFieldChange: (field) => handleSortFieldSelect(field as AutopilotSortField),
     onDirectionChange: setSortDirection,
   };
-
-  const openCreate = (template?: AutopilotTemplate) => {
-    setSelectedTemplate(template ?? null);
-    setCreateOpen(true);
-  };
-
-  // The Autopilots panel links here with `?create` or `?template=<id>`.
-  const createParam = navigation.searchParams.get("create");
-  const templateParam = navigation.searchParams.get("template");
-  useEffect(() => {
-    if (createParam === null && templateParam === null) return;
-    setSelectedTemplate(AUTOPILOT_TEMPLATES.find((tpl) => tpl.id === templateParam) ?? null);
-    setCreateOpen(true);
-    const params = new URLSearchParams(navigation.searchParams);
-    params.delete("create");
-    params.delete("template");
-    navigation.replace(`${navigation.pathname}${params.size ? `?${params}` : ""}${navigation.hash}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- consume the intent once per URL change
-  }, [createParam, templateParam]);
 
   const selectedRows = rows.filter((a) => selectedIds.has(a.id));
 
@@ -494,6 +465,10 @@ function AutopilotList() {
         }
       />
 
+      {!listError && !isLoading && !showEmpty && (
+        <AutopilotLimitBanner wsId={wsId} limit={limit} />
+      )}
+
       {listError ? (
         <CollectionPageState
           role="alert"
@@ -514,39 +489,7 @@ function AutopilotList() {
           }
         />
       ) : showEmpty ? (
-        <CollectionPageState
-          icon={Zap}
-          title={t(($) => $.page.empty.title)}
-          description={t(($) => $.page.empty.hint)}
-        >
-          <div className="grid w-full max-w-3xl grid-cols-1 gap-3 text-left sm:grid-cols-2 lg:grid-cols-3">
-            {AUTOPILOT_TEMPLATES.map((tpl) => {
-              const Icon = tpl.icon;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  className="flex items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-accent/40"
-                  onClick={() => openCreate(tpl)}
-                >
-                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0">
-                    <div className="text-body font-medium">
-                      {t(($) => $.templates[tpl.id].title)}
-                    </div>
-                    <div className="mt-0.5 line-clamp-2 text-caption text-muted-foreground">
-                      {t(($) => $.templates[tpl.id].summary)}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <Button size="sm" variant="outline" onClick={() => openCreate()}>
-            <Plus aria-hidden="true" />
-            {t(($) => $.page.start_blank)}
-          </Button>
-        </CollectionPageState>
+        <AutopilotsIntro onCreate={openCreate} />
       ) : (
         <CollectionList
           label={scopeLabels[scope]}
@@ -575,27 +518,7 @@ function AutopilotList() {
         onClear={() => setSelectedIds(new Set())}
       />
 
-      {createOpen && (
-        <AutopilotDialog
-          mode="create"
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          initial={
-            selectedTemplate
-              ? {
-                  // Template title pulls from i18n so the user-visible default
-                  // matches their locale, while the prompt body stays raw EN
-                  // since it's injected directly into the agent task.
-                  title: t(($) => $.templates[selectedTemplate.id].title),
-                  description: selectedTemplate.prompt,
-                }
-              : undefined
-          }
-          initialSchedule={
-            selectedTemplate ? selectedTemplate.schedule : undefined
-          }
-        />
-      )}
+      {createDialog}
     </div>
   );
 }

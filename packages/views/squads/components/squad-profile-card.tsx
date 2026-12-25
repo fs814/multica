@@ -12,6 +12,7 @@ import {
   memberListOptions,
 } from "@multica/core/workspace/queries";
 import { useWorkspacePaths } from "@multica/core/paths";
+import { useCurrentMember } from "@multica/core/permissions";
 import { ActorAvatar as ActorAvatarBase } from "@multica/ui/components/common/actor-avatar";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { ActorAvatar } from "../../common/actor-avatar";
@@ -25,6 +26,8 @@ interface SquadProfileCardProps {
 export function SquadProfileCard({ squadId }: SquadProfileCardProps) {
   const { t } = useT("squads");
   const wsId = useWorkspaceId();
+  const { role } = useCurrentMember(wsId);
+  const canOpenProfile = role !== null && role !== "guest";
   const p = useWorkspacePaths();
   const { data: squads = [], isLoading: squadsLoading } = useQuery(
     squadListOptions(wsId),
@@ -85,7 +88,7 @@ export function SquadProfileCard({ squadId }: SquadProfileCardProps) {
             )}
           </div>
         </div>
-        {!isArchived && (
+        {!isArchived && canOpenProfile && (
           <AppLink
             href={p.squadDetail(squad.id)}
             className="mr-1 mt-0.5 shrink-0 text-caption font-normal text-brand opacity-0 transition-opacity group-hover:opacity-100"
@@ -109,6 +112,7 @@ export function SquadProfileCard({ squadId }: SquadProfileCardProps) {
           leaderId={squad.leader_id}
           agents={agents}
           wsMembers={wsMembers}
+          canOpenProfile={canOpenProfile}
         />
       )}
     </div>
@@ -121,12 +125,14 @@ function MembersList({
   leaderId,
   agents,
   wsMembers,
+  canOpenProfile,
 }: {
   members: SquadMemberPreview[];
   memberCount: number;
   leaderId: string;
   agents: { id: string; name: string }[];
   wsMembers: { user_id: string; name: string; role: string }[];
+  canOpenProfile: boolean;
 }) {
   const { t } = useT("squads");
   const p = useWorkspacePaths();
@@ -158,12 +164,8 @@ function MembersList({
               ? wsMembers.find((u) => u.user_id === m.member_id)?.role ?? null
               : null;
 
-          return (
-            <AppLink
-              key={`${m.member_type}-${m.member_id}`}
-              href={href}
-              className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-accent/60"
-            >
+          const rowContent = (
+            <>
               <ActorAvatar
                 actorType={m.member_type}
                 actorId={m.member_id}
@@ -173,7 +175,7 @@ function MembersList({
               />
               <span className="min-w-0 flex-1"><span className="block min-w-0 whitespace-normal [overflow-wrap:anywhere] font-medium">{name}</span><ExecutionLocation agentId={m.member_id} human={m.member_type === "member"} /></span>
               {isLeader && (
-                <span className="max-w-[4rem] shrink-0 truncate rounded-md bg-amber-100 px-1 py-0.5 text-micro font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                <span className="max-w-[4rem] shrink-0 truncate rounded-md bg-warning/15 px-1 py-0.5 text-micro font-medium text-warning">
                   {t(($) => $.members_tab.leader_chip)}
                 </span>
               )}
@@ -182,6 +184,27 @@ function MembersList({
                   {memberRole}
                 </span>
               )}
+            </>
+          );
+
+          if (!canOpenProfile) {
+            return (
+              <div
+                key={`${m.member_type}-${m.member_id}`}
+                className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5"
+              >
+                {rowContent}
+              </div>
+            );
+          }
+
+          return (
+            <AppLink
+              key={`${m.member_type}-${m.member_id}`}
+              href={href}
+              className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-accent/60"
+            >
+              {rowContent}
             </AppLink>
           );
         })}
