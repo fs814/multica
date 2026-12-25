@@ -4,11 +4,11 @@
   "refresh": "更新",
   "loading": "ドキュメントを検索中…",
   "status_ready": "Zotero に接続済み",
-  "status_needs_key": "Zotero は起動しています。ファイルを追加するには Multica を承認してください。",
+  "status_needs_key": "ファイル転送には複数回の書き込みが必要です。Multica に継続的な書き込みを許可するには、Zotero 10 以降で「常に許可」を選択してください。",
   "status_disabled": "Zotero のローカル API がオフです。Zotero の 設定 → 詳細 で「このコンピュータ上の他のアプリケーションが Zotero と通信できるようにする」をオンにしてください。",
   "status_not_running": "Zotero が起動していません。Zotero デスクトップを起動してから更新してください。",
   "authorize": "承認",
-  "authorizing": "Zotero で「許可」をクリックしてください…",
+  "authorizing": "Zotero の応答を待っています...",
   "sources": {
     "all": "すべて",
     "wecom": "WeCom",

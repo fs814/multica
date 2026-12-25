@@ -4,11 +4,11 @@
   "refresh": "Refresh",
   "loading": "Looking for documents…",
   "status_ready": "Connected to Zotero",
-  "status_needs_key": "Zotero is running. Authorize Multica to add files.",
+  "status_needs_key": "O envio de arquivos exige várias gravações. Para conceder acesso de gravação contínuo ao Multica, escolha \"Always Allow\" no Zotero 10 ou posterior.",
   "status_disabled": "Zotero's local API is off. In Zotero, open Settings → Advanced and tick “Allow other applications on this computer to communicate with Zotero”.",
   "status_not_running": "Zotero is not running. Start Zotero desktop, then refresh.",
   "authorize": "Authorize",
-  "authorizing": "Click Allow in Zotero…",
+  "authorizing": "Aguardando o Zotero...",
   "sources": {
     "all": "All",
     "wecom": "WeCom",

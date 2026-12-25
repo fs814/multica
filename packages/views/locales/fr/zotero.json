@@ -4,11 +4,11 @@
   "refresh": "Actualiser",
   "loading": "Recherche des documents…",
   "status_ready": "Connecté à Zotero",
-  "status_needs_key": "Zotero est ouvert. Autorisez Multica pour ajouter des fichiers.",
+  "status_needs_key": "Le transfert nécessite plusieurs écritures. Pour accorder à Multica un accès en écriture permanent, choisissez « Toujours autoriser » dans Zotero 10 ou ultérieur.",
   "status_disabled": "L’API locale de Zotero est désactivée. Dans Zotero, ouvrez Paramètres → Avancé et cochez « Autoriser d'autres applications sur cet ordinateur à communiquer avec Zotero ».",
   "status_not_running": "Zotero n’est pas ouvert. Lancez Zotero, puis actualisez.",
   "authorize": "Autoriser",
-  "authorizing": "Cliquez sur Autoriser dans Zotero…",
+  "authorizing": "En attente de Zotero...",
   "sources": {
     "all": "Tout",
     "wecom": "WeCom",

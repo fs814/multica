@@ -10,7 +10,7 @@ import type {
 /**
  * Zotero space, main-process half: finds the documents WeCom / WeChat keep
  * from chat history plus those in Downloads, and imports chosen ones into the
- * local Zotero desktop library through its local API (Zotero 7.1+, port 23119).
+ * local Zotero desktop library through its local API (Zotero 10+, port 23119).
  *
  * The renderer only ever passes ids from the last list(); paths never cross
  * the IPC boundary inbound. The local API write key is shared with
@@ -275,7 +275,7 @@ export class ZoteroLocalClient {
     if (this.serverId) return this.serverId;
     const response = await this.expect(await this.request("GET", `${this.api}/`), [200], "Zotero local API");
     const id = response.headers.get("Zotero-Server-ID");
-    if (!id) throw new Error("This Zotero can't accept files from other apps; update to Zotero 7.1 or newer");
+    if (!id) throw new Error("This Zotero can't accept files from other apps; update to Zotero 10 or newer");
     this.serverId = id;
     return id;
   }
@@ -302,11 +302,12 @@ export class ZoteroLocalClient {
     });
     if (response.status === 403) throw new Error("Authorization was denied in Zotero");
     const got = (await (await this.expect(response, [200], "Authorize")).json()) as { key: string; remember?: boolean };
-    this.key = got.key;
+    // Creating an item consumes a one-time grant before upload or cleanup can run.
+    // Keep the client unready unless the user explicitly allowed multiple writes.
+    this.key = got.remember === true ? got.key : null;
     this.keyLoaded = true;
-    // A one-time key ("Allow") is consumed by the first write: keep it in memory only.
-    if (got.remember) await this.saveKey(got.key);
-    return { remembered: !!got.remember };
+    if (this.key) await this.saveKey(this.key);
+    return { remembered: !!this.key };
   }
 
   async collections(): Promise<ZoteroCollection[]> {

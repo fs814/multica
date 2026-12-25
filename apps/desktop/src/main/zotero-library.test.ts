@@ -16,6 +16,7 @@ function fakeZotero() {
     uploads: new Map<string, { md5: string; multipart: boolean; data?: Buffer }>(),
     requests: [] as string[],
     enabled: true,
+    remember: true,
     failUploads: false,
   };
   const body = (req: IncomingMessage) => new Promise<Buffer>((resolve) => {
@@ -43,7 +44,7 @@ function fakeZotero() {
     }
     if (path === "/api/local/authorize") {
       if (req.headers["zotero-server-id"] !== "srv1") return send(res, 428, "Zotero-Server-ID not provided");
-      return send(res, 200, { key: "LOCALKEY", remember: true });
+      return send(res, 200, { key: "LOCALKEY", remember: state.remember });
     }
     if (path === "/api/local/uploads/missing") return send(res, 500, "Upload failed: undefined");
     if (path.startsWith("/api/local/uploads/")) {
@@ -168,6 +169,24 @@ describe("Zotero library", () => {
     await lib.client.authorize();
     expect(JSON.parse(await readFile(join(home, ".chat-files-mcp/zotero.json"), "utf8"))).toEqual({ ZOTERO_LOCAL_API_KEY: "LOCALKEY" });
     expect((await makeLibrary(home).client.status()).state).toBe("ready");
+  });
+
+  it("never starts a multi-write transfer on a one-time grant", async () => {
+    const home = await setupHome();
+    const lib = makeLibrary(home);
+    const file = (await lib.list()).files[0]!;
+    zotero.state.remember = false;
+    expect(await lib.client.authorize()).toEqual({ remembered: false });
+    expect((await lib.client.status()).state).toBe("needs_key");
+    expect((await makeLibrary(home).client.status()).state).toBe("needs_key");
+    expect((await lib.organizeFile(file.id, "Papers")).status).toBe("failed");
+    expect((await lib.organizeFile(file.id, "Papers/New")).status).toBe("failed");
+    expect(zotero.state.items.size).toBe(0);
+    expect(zotero.state.collections.size).toBe(1);
+    zotero.state.remember = true;
+    await lib.client.authorize();
+    expect((await lib.organizeFile(file.id, "Papers")).status).toBe("imported");
+    expect(zotero.state.items.size).toBe(1);
   });
 
   it("imports into a (new nested) collection, verifies, remembers, and trashes only on request", async () => {

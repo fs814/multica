@@ -340,10 +340,18 @@ describe("Zotero page", () => {
   });
 
   it("offers Authorize when Zotero has no key yet and explains a disabled local API", async () => {
-    const bridge = makeBridge({ status: vi.fn().mockResolvedValue({ state: "needs_key", url: "u" }) });
+    const bridge = makeBridge({
+      status: vi.fn().mockResolvedValue({ state: "needs_key", url: "u" }),
+      authorize: vi.fn().mockResolvedValue({ remembered: false }),
+    });
     mount(bridge);
     fireEvent.click(await screen.findByRole("button", { name: "Authorize" }));
     await waitFor(() => expect(bridge.authorize).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    expect(screen.getByText(enZotero.status_needs_key)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Organize" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: enZotero.transfer })).toBeDisabled();
 
     const disabled = makeBridge({ status: vi.fn().mockResolvedValue({ state: "disabled", url: "u" }) });
     const view = mount(disabled);

@@ -231,8 +231,8 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
   }), [toggle]);
   const error = catalog.error ?? status.error ?? collections.error ?? authorize.error ?? transfer.error ?? preview.error ?? moveToTrash.error ?? rename.error;
   const organizing = transfer.isPending && "agentId" in transfer.variables.target;
-  const canTransfer = reachable && chosen.length > 0 && !transfer.isPending && !moveToTrash.isPending && !rename.isPending;
   const state = status.data?.state;
+  const canTransfer = state === "ready" && chosen.length > 0 && !transfer.isPending && !moveToTrash.isPending && !rename.isPending;
   const statusText = state === "ready" ? t(($) => $.status_ready) : state === "needs_key" ? t(($) => $.status_needs_key)
     : state === "disabled" ? t(($) => $.status_disabled) : state === "not_running" ? t(($) => $.status_not_running) : "";
 
@@ -281,7 +281,7 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
       onTransfer={(target) => { if (canTransfer) transfer.mutate({ target, ids: chosen }); }}
       onTrash={() => moveToTrash.mutate(chosen)} trashPending={moveToTrash.isPending || transfer.isPending}
     />
-    <ZoteroOrganizer enabled={canTransfer && state === "ready"} pending={organizing}
+    <ZoteroOrganizer enabled={canTransfer} pending={organizing}
       onOrganize={(target) => transfer.mutate({ target, ids: chosen })} />
     {organizing && !run && <p role="status" className="text-body">{t(($) => $.planning)}</p>}
     {run && <TransferSummary run={run} byId={byId} />}

@@ -4,11 +4,11 @@
   "refresh": "刷新",
   "loading": "正在查找文档…",
   "status_ready": "已连接 Zotero",
-  "status_needs_key": "Zotero 正在运行。授权 Multica 后才能添加文件。",
+  "status_needs_key": "上传文件需要多次写入。如同意授予 Multica 持续写入权限，请在 Zotero 10 或更高版本中选择\"始终允许\"。",
   "status_disabled": "Zotero 的本地 API 未开启。请在 Zotero 中打开 设置 → 高级，勾选“允许此计算机上的其他应用程序与 Zotero 通讯”。",
   "status_not_running": "Zotero 未运行。请启动 Zotero 桌面版后刷新。",
   "authorize": "授权",
-  "authorizing": "请在 Zotero 中点击“允许”…",
+  "authorizing": "等待 Zotero 授权...",
   "sources": {
     "all": "全部",
     "wecom": "企业微信",
