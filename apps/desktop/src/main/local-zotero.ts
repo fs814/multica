@@ -48,6 +48,10 @@ export function setupLocalZotero(windowGetter: () => BrowserWindow | null): void
     requireMainRenderer(event);
     return library.importFile(text(id, "file id"), text(collectionKey, "collection"), trashOriginal === true);
   });
+  ipcMain.handle("local-zotero:organize", (event, id: unknown, collection: unknown) => {
+    requireMainRenderer(event);
+    return library.organizeFile(text(id, "file id"), text(collection, "collection"));
+  });
   ipcMain.handle("local-zotero:preview", (event, id: unknown) => {
     requireMainRenderer(event);
     const path = library.pathOf(text(id, "file id"));

@@ -14,6 +14,7 @@ function fakeZotero() {
     collections: new Map<string, { name: string; parentCollection: string | false }>([["AAAAAAAA", { name: "Papers", parentCollection: false }]]),
     items: new Map<string, Record<string, unknown>>(),
     uploads: new Map<string, { md5: string; multipart: boolean; data?: Buffer }>(),
+    requests: [] as string[],
     enabled: true,
     failUploads: false,
   };
@@ -29,6 +30,7 @@ function fakeZotero() {
   const server: Server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://x");
     const path = url.pathname;
+    state.requests.push(path);
     const data = await body(req);
     if (!state.enabled) return send(res, 403, "Local API is not enabled");
     if (req.method === "GET" && path === "/api/") return send(res, 200, "ok");
@@ -202,6 +204,61 @@ describe("Zotero library", () => {
     const second = await lib.importFile(deck.id, "AAAAAAAA", true);
     expect(second).toMatchObject({ status: "imported", trashed: true });
     expect(await lib.importFile(deck.id, "AAAAAAAA", false)).toMatchObject({ status: "failed", error: expect.stringMatching(/no longer listed/) });
+  });
+
+  it("organizes only selected files in My Library and deduplicates simultaneous and later retries", async () => {
+    const home = await setupHome();
+    const untouched = join(home, "Downloads/untouched.pdf");
+    await put(untouched, "other document");
+    const trash = vi.fn(async () => {});
+    const lib = makeLibrary(home, trash);
+    await lib.client.authorize();
+    const { files } = await lib.list();
+    const paper = files.find((f) => f.name === "paper.pdf")!;
+    const deck = files.find((f) => f.name === "deck.pptx")!;
+    const { items, collections, uploads, requests } = zotero.state;
+    const original = { filename: "unrelated.pdf", collections: ["AAAAAAAA"] };
+    items.set("OTHER001", structuredClone(original));
+
+    const [one, two, retry] = await Promise.all([
+      lib.organizeFile(paper.id, "papers"),
+      lib.organizeFile(deck.id, "PAPERS / Slides"),
+      lib.organizeFile(deck.id, "Unnecessary"),
+    ]);
+    expect(one).toMatchObject({ status: "imported", collection: "Papers" });
+    expect(two).toMatchObject({ status: "imported", collection: "Papers/Slides" });
+    expect(retry).toMatchObject({ status: "already_imported", key: two.key });
+    expect(items.get(one.key!)).toMatchObject({ filename: paper.name, collections: ["AAAAAAAA"] });
+    const [slides, child] = [...collections.entries()][1]!;
+    expect(child).toEqual({ name: "Slides", parentCollection: "AAAAAAAA" });
+    expect(items.get(two.key!)).toMatchObject({ filename: deck.name, collections: [slides] });
+
+    const again = makeLibrary(home, trash);
+    await again.list();
+    expect(await again.organizeFile(paper.id, "Other")).toMatchObject({ status: "already_imported", key: one.key });
+    expect(uploads.size).toBe(2);
+    expect(collections.size).toBe(2);
+    expect(items.size).toBe(3);
+    expect(items.get("OTHER001")).toEqual(original);
+    expect((await again.list()).files.find((f) => f.path === untouched)?.imported).toBeNull();
+    expect(await readFile(untouched, "utf8")).toBe("other document");
+    expect(trash).not.toHaveBeenCalled();
+    expect(requests.filter((p) => !/^\/api\/(?:$|local\/|users\/0\/)/.test(p))).toEqual([]);
+  });
+
+  it("rejects unsafe, ambiguous and stale suggestions before creating collections or items", async () => {
+    const home = await setupHome();
+    const lib = makeLibrary(home);
+    await lib.client.authorize();
+    const file = (await lib.list()).files[0]!;
+    expect(() => lib.organizeFile(file.id, "../Other")).toThrow("Invalid");
+    expect(await lib.organizeFile("missing", "New")).toMatchObject({ status: "failed" });
+    zotero.state.collections.set("BBBBBBBB", { name: "PAPERS", parentCollection: false });
+    expect(await lib.organizeFile(file.id, "papers/Other")).toMatchObject({ error: expect.stringMatching(/Ambiguous/) });
+    await writeFile(file.path, "different contents");
+    expect(await lib.organizeFile(file.id, "Other")).toMatchObject({ error: expect.stringMatching(/changed/) });
+    expect(zotero.state.collections.size).toBe(2);
+    expect(zotero.state.items.size).toBe(0);
   });
 
   it("sends large files as multipart, refuses oversized ones, and removes the item when an upload fails", async () => {

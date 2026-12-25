@@ -4,9 +4,10 @@ import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ZOTERO_KINDS, ZOTERO_SOURCES, countZoteroSources, filterZoteroFiles, parseZoteroCollection, parseZoteroFile, parseZoteroImportResult,
-  zoteroCatalogOptions, zoteroCollectionsOptions, zoteroKeys, zoteroStatusOptions,
+  planZoteroFiles, parseZoteroCollections, zoteroCatalogOptions, zoteroCollectionsOptions, zoteroKeys, zoteroStatusOptions,
   type LocalZoteroBridge, type ZoteroFile, type ZoteroFileFilter, type ZoteroImportResult,
 } from "@multica/core/zotero";
+import { isImeComposing } from "@multica/core/utils";
 import { Button } from "@multica/ui/components/ui/button";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@multica/ui/components/ui/context-menu";
@@ -14,6 +15,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@multica/ui/components/ui/popover";
 import { Input } from "@multica/ui/components/ui/input";
 import { ChevronDown, Eye, FolderOpen, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "@multica/ui/icons";
+import { chatKeys } from "@multica/core/chat/queries";
+import { ZoteroOrganizer } from "./zotero-organizer";
 import { useT } from "../i18n";
 import { PAGE_GUTTER, PageHeader } from "../layout/page-header";
 
@@ -34,6 +37,7 @@ function formatSize(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
+type TransferTarget = { key: string } | { path: string } | { agentId: string; workspaceId: string };
 interface TransferRun { done: number; total: number; results: ZoteroImportResult[]; running: boolean }
 
 /** How many files are moved to the Trash at once (each is its own IPC + OS call). */
@@ -65,23 +69,35 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
   });
 
   const transfer = useMutation({
-    mutationFn: async (target: { key: string } | { path: string }) => {
-      const key = "key" in target ? target.key : parseZoteroCollection(await bridge.ensureCollection(target.path)).key;
-      const ids = chosen;
+    mutationFn: async ({ target, ids }: { target: TransferTarget; ids: string[] }) => {
+      setRun(null);
       const results: ZoteroImportResult[] = [];
-      setRun({ done: 0, total: ids.length, results, running: true });
-      for (const id of ids) {
-        results.push(parseZoteroImportResult(await bridge.importFile(id, key, trash)));
-        setRun({ done: results.length, total: ids.length, results: [...results], running: true });
+      let transferOne: (id: string, index: number) => Promise<unknown>;
+      if ("agentId" in target) {
+        const current = parseZoteroCollections(await bridge.collections());
+        const paths = await planZoteroFiles(target.workspaceId, target.agentId, ids.map((id) => byId.get(id)!), current);
+        transferOne = (id, index) => bridge.organizeFile(id, paths[index]!);
+      } else {
+        const key = "key" in target ? target.key : parseZoteroCollection(await bridge.ensureCollection(target.path)).key;
+        transferOne = (id) => bridge.importFile(id, key, trash);
       }
-      setRun({ done: results.length, total: ids.length, results, running: false });
+      setRun({ done: 0, total: ids.length, results: [], running: true });
+      for (const [index, id] of ids.entries()) {
+        try {
+          results.push(parseZoteroImportResult(await transferOne(id, index)));
+        } catch (error) {
+          results.push({ id, status: "failed", key: null, collection: "", trashed: false, error: (error as Error).message });
+        }
+        setRun({ done: results.length, total: ids.length, results: [...results], running: results.length < ids.length });
+      }
       return results;
     },
     onSuccess: (results) => {
       const done = new Set(results.filter((r) => r.status !== "failed").map((r) => r.id));
       setSelected((prev) => new Set([...prev].filter((id) => !done.has(id))));
     },
-    onSettled: () => {
+    onSettled: (_data, _error, { target }) => {
+      if ("agentId" in target) void client.invalidateQueries({ queryKey: chatKeys.sessions(target.workspaceId) });
       void client.invalidateQueries({ queryKey: zoteroKeys.catalog });
       void client.invalidateQueries({ queryKey: zoteroKeys.collections });
       void client.invalidateQueries({ queryKey: zoteroKeys.status });
@@ -193,6 +209,7 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
   });
   const openMenu = (file: ZoteroFile, event: React.MouseEvent) => {
     event.preventDefault();
+    if (transfer.isPending) return;
     setMenu({ file, x: event.clientX, y: event.clientY });
     setMenuOpen(true);
   };
@@ -213,7 +230,8 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
     cancelRename: () => setRenamingId(null),
   }), [toggle]);
   const error = catalog.error ?? status.error ?? collections.error ?? authorize.error ?? transfer.error ?? preview.error ?? moveToTrash.error ?? rename.error;
-  const canTransfer = reachable && chosen.length > 0 && !transfer.isPending;
+  const organizing = transfer.isPending && "agentId" in transfer.variables.target;
+  const canTransfer = reachable && chosen.length > 0 && !transfer.isPending && !moveToTrash.isPending && !rename.isPending;
   const state = status.data?.state;
   const statusText = state === "ready" ? t(($) => $.status_ready) : state === "needs_key" ? t(($) => $.status_needs_key)
     : state === "disabled" ? t(($) => $.status_disabled) : state === "not_running" ? t(($) => $.status_not_running) : "";
@@ -258,11 +276,14 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
     </div>
 
     <TransferBar
-      count={chosen.length} canTransfer={canTransfer} pending={transfer.isPending}
+      count={chosen.length} canTransfer={canTransfer} pending={transfer.isPending && !organizing}
       collections={collections.data ?? []} trash={trash} setTrash={setTrash}
-      onTransfer={(target) => transfer.mutate(target)}
-      onTrash={() => moveToTrash.mutate(chosen)} trashPending={moveToTrash.isPending}
+      onTransfer={(target) => { if (canTransfer) transfer.mutate({ target, ids: chosen }); }}
+      onTrash={() => moveToTrash.mutate(chosen)} trashPending={moveToTrash.isPending || transfer.isPending}
     />
+    <ZoteroOrganizer enabled={canTransfer && state === "ready"} pending={organizing}
+      onOrganize={(target) => transfer.mutate({ target, ids: chosen })} />
+    {organizing && !run && <p role="status" className="text-body">{t(($) => $.planning)}</p>}
     {run && <TransferSummary run={run} byId={byId} />}
     {trashRun && <p role="status" className="flex items-center gap-2 text-body">
       <Loader2 className="size-4 animate-spin" />{t(($) => $.trash_progress, { done: trashRun.done, total: trashRun.total })}
@@ -299,12 +320,12 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
           </thead>
           <tbody>
             {shown.map((file) => <FileRow key={file.id} file={file} checked={selected.has(file.id)} actions={rowActions}
-              trashPending={moveToTrash.isPending} renaming={renamingId === file.id} />)}
+              trashPending={moveToTrash.isPending || transfer.isPending} renaming={renamingId === file.id} />)}
           </tbody>
         </table>
         {shown.length === 0 && <p className="px-3 py-6 text-body text-muted-foreground">{t(($) => $.empty)}</p>}
       </div>}
-    {menu && <FileContextMenu file={menu.file} x={menu.x} y={menu.y} open={menuOpen} onOpenChange={setMenuOpen}
+    {menu && !transfer.isPending && <FileContextMenu file={menu.file} x={menu.x} y={menu.y} open={menuOpen} onOpenChange={setMenuOpen}
       onPreview={() => preview.mutate(menu.file.id)} onRename={() => { rename.reset(); setRenamingId(menu.file.id); }}
       onReveal={() => void bridge.reveal(menu.file.id)} onTrash={() => moveToTrash.mutate([menu.file.id])} />}
   </div>;
@@ -346,6 +367,7 @@ function RenameInput({ file, onRename, onCancel }: { file: ZoteroFile; onRename:
     }}
     onChange={(event) => setValue(event.target.value)}
     onKeyDown={(event) => {
+      if (isImeComposing(event)) return;
       if (event.key === "Enter") { event.preventDefault(); finish(true); }
       if (event.key === "Escape") { event.preventDefault(); finish(false); }
     }}
