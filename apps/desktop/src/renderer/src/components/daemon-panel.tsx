@@ -39,8 +39,8 @@ interface DaemonPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   status: DaemonStatus;
-  /** Number of runtimes this local daemon has registered (for the context badge). */
-  runtimeCount: number;
+  /** Center-confirmed online registrations in the current workspace. */
+  runtimeCount: number | undefined;
 }
 
 const MAX_LOG_LINES = 500;
@@ -403,7 +403,7 @@ function ContextBadge({
   runtimeCount,
 }: {
   status: DaemonStatus;
-  runtimeCount: number;
+  runtimeCount: number | undefined;
 }) {
   const { t } = useT("settings");
   const isRunning = status.state === "running";
@@ -428,9 +428,9 @@ function ContextBadge({
           · {formatUptime(status.uptime)}
         </span>
       )}
-      {isRunning && runtimeCount > 0 && (
+      {isRunning && (
         <span className="text-muted-foreground">
-          · {t(($) => $.desktop.daemon.runtime_count, { count: runtimeCount })}
+          · {t(($) => $.desktop.daemon.online_runtimes, { value: runtimeCount ?? "—" })}
         </span>
       )}
     </span>

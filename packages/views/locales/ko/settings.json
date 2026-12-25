@@ -1639,7 +1639,7 @@
       "showing_logs": "{{total}}줄 중 {{shown}}줄 표시",
       "buffer_full": "(버퍼가 가득 참)",
       "jump_latest": "최신 로그로 이동",
-      "runtime_count_other": "런타임 {{count}}개",
+      "online_runtimes": "온라인 런타임: {{value}}",
       "more_repeated": "“{{message}}” 로그 {{count}}개 더 있음 — 클릭하여 펼치기",
       "collapse_repeated": "반복 로그 {{count}}개 접기",
       "no_matching_logs": "일치하는 로그가 없습니다",

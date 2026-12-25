@@ -90,6 +90,8 @@ import {
 import {
   buildDaemonTrayMenuTemplate,
   formatCompactDuration,
+  formatDaemonStatusLine,
+  getDaemonTrayCopy,
   resolveTrayVisualState,
   setupDaemonTray,
   stopDaemonConfirmationOptions,
@@ -292,6 +294,16 @@ describe("formatCompactDuration", () => {
     expect(formatCompactDuration(120_000)).toBe("2m");
     expect(formatCompactDuration(3_900_000)).toBe("1h 5m");
   });
+});
+
+it("labels registrations independently of discovery and distinguishes unknown from zero", () => {
+  const copy = getDaemonTrayCopy("zh-Hans");
+  const status = { state: "running", agents: ["codex", "amp"] } as const;
+  const running = { ...status, agents: [...status.agents] };
+  expect(formatDaemonStatusLine(running, 0, copy)).toContain("已注册 — 个运行时");
+  expect(formatDaemonStatusLine({ ...running, registrations: [] }, 0, copy)).toContain("已注册 0 个运行时");
+  const registrations = [{ workspaceId: "w", runtimeIds: ["c"] }];
+  expect(formatDaemonStatusLine({ ...running, registrations }, 1, copy)).toContain("已注册 1 个运行时");
 });
 
 describe("buildDaemonTrayMenuTemplate", () => {

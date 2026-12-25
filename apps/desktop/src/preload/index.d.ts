@@ -21,7 +21,7 @@ import type {
   CodexHookSetting,
   DaemonStatus,
   DaemonPrefs,
-  LocalRuntimeProbe,
+  RuntimeProbeSource,
   StorageCleanRequest,
   StorageCleanResult,
   StorageFetchResult,
@@ -318,7 +318,7 @@ interface DaemonAPI {
   restart: () => Promise<{ success: boolean; error?: string }>;
   codexHooks: (profile: string, enabled?: boolean) => Promise<CodexHookSetting>;
   getStatus: () => Promise<DaemonStatus>;
-  probeRuntimes: () => Promise<LocalRuntimeProbe>;
+  probeRuntimes: () => Promise<RuntimeProbeSource>;
   getHostName: () => Promise<string>;
   /** Brings forward a desktop app environment the local daemon detected. */
   focusEnvironment: (key: string) => Promise<FocusEnvironmentResult>;

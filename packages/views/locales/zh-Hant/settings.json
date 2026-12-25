@@ -1803,7 +1803,7 @@
       "showing_logs": "顯示 {{shown}} / {{total}} 行",
       "buffer_full": "（緩衝區已滿）",
       "jump_latest": "跳至最新日誌",
-      "runtime_count_other": "{{count}} 個執行時",
+      "online_runtimes": "在線執行時：{{value}}",
       "more_repeated": "另有 {{count}} 條\"{{message}}\"——點選展開",
       "collapse_repeated": "收起 {{count}} 條重複日誌",
       "no_matching_logs": "沒有匹配的日誌",

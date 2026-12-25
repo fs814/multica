@@ -1842,8 +1842,7 @@
       "showing_logs": "Показано {{shown}} из {{total}}",
       "buffer_full": "(буфер заполнен)",
       "jump_latest": "Перейти к последним",
-      "runtime_count_one": "{{count}} среда выполнения",
-      "runtime_count_other": "{{count}} среды выполнения",
+      "online_runtimes": "Среды выполнения онлайн: {{value}}",
       "more_repeated": "Ещё {{count}} «{{message}}» — нажмите, чтобы развернуть",
       "collapse_repeated": "свернуть {{count}} повторов",
       "no_matching_logs": "Нет подходящих строк логов",
@@ -1860,8 +1859,6 @@
       "stop_confirm_description_many": "{{count}} запусков сейчас активны на этом устройстве. Остановка прервёт их — затронутые запуски будут отмечены как неуспешные по истечении таймаута. Демон не перезапустится автоматически.",
       "copied_lines_few": "Скопировано {{count}} строки",
       "copied_lines_many": "Скопировано {{count}} строк",
-      "runtime_count_few": "{{count}} среды выполнения",
-      "runtime_count_many": "{{count}} сред выполнения",
       "copy_diagnostics": "Копировать"
     },
     "errors": {
