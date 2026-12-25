@@ -2,11 +2,42 @@ import type { ReactElement, ReactNode } from "react";
 import { cloneElement } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@multica/core/i18n/react";
+import { setCurrentWorkspace } from "@multica/core/platform";
+import type { Agent } from "@multica/core/types";
 import type { LocalZoteroBridge } from "@multica/core/zotero";
 import enZotero from "../locales/en/zotero.json";
 import { ZoteroPage } from "./zotero-page";
+
+const chat = vi.hoisted(() => ({
+  createChatSession: vi.fn(), sendChatMessage: vi.fn(), listChatMessages: vi.fn(),
+}));
+vi.mock("@multica/core/api", async (original) => ({
+  ...await original<typeof import("@multica/core/api")>(), api: chat,
+}));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws" }));
+vi.mock("@multica/core/auth", () => ({
+  useAuthStore: (select: (s: { user: { id: string } }) => unknown) => select({ user: { id: "user" } }),
+}));
+vi.mock("@multica/core/workspace/queries", () => ({
+  agentListOptions: () => ({ queryKey: ["agents"], queryFn: async () => [
+    { id: "agent", name: "Organizer", owner_id: "user", runtime_id: "runtime" },
+    { id: "private", name: "Private", owner_id: "other", permission_mode: "private" },
+  ] }),
+  memberListOptions: () => ({ queryKey: ["members"], queryFn: async () => [{ user_id: "user", role: "member" }] }),
+}));
+vi.mock("../chat/components/new-chat-button", () => ({
+  AgentPicker: ({ agents, onSelect }: { agents: Agent[]; onSelect: (a: Agent) => void }) =>
+    agents.map((agent) => <button key={agent.id} onClick={() => onSelect(agent)}>{agent.name}</button>),
+}));
+
+beforeEach(() => {
+  setCurrentWorkspace("workspace", "ws");
+  vi.clearAllMocks();
+  chat.createChatSession.mockResolvedValue({ id: "session", workspace_id: "ws", agent_id: "agent" });
+  chat.sendChatMessage.mockResolvedValue({ task_id: "task" });
+});
 
 vi.mock("../layout/page-header", () => ({ PageHeader: ({ children }: { children: ReactNode }) => <header>{children}</header>, PAGE_GUTTER: "" }));
 // Render the collection picker inline (no portal / open state); cmdk itself is real.
@@ -42,6 +73,7 @@ function makeBridge(over: Partial<LocalZoteroBridge> = {}) {
     authorize: vi.fn().mockResolvedValue({ remembered: true }),
     collections: vi.fn().mockResolvedValue([{ key: "AAAAAAAA", path: "Papers" }, { key: "BBBBBBBB", path: "Papers/LLM" }]),
     ensureCollection: vi.fn().mockResolvedValue({ key: "CCCCCCCC", path: "Inbox" }),
+    organizeFile: vi.fn(async (id: string, collection: string) => ({ id, status: "imported", collection })),
     importFile: vi.fn(async (id: string) => ({ id, status: "imported", key: `K${id}`, collection: "Papers/LLM", trashed: false })),
     reveal: vi.fn().mockResolvedValue(true),
     preview: vi.fn().mockResolvedValue(true),
@@ -92,6 +124,68 @@ describe("Zotero page", () => {
     expect(screen.getByText("3 selected")).toBeVisible();
   });
 
+  it("sends only selected names to the chosen agent and applies the matching task's plan by index", async () => {
+    const bridge = makeBridge();
+    chat.listChatMessages.mockResolvedValue([
+      { chat_session_id: "session", role: "assistant", task_id: "other", content: "ignore" },
+      { chat_session_id: "session", role: "assistant", task_id: "retry", input_task_id: "task",
+        content: '[{"index":1,"path":"Talks/AI"},{"index":0,"path":"Papers"}]' },
+    ]);
+    mount(bridge);
+    const organize = screen.getByRole("button", { name: "Organize" });
+    expect(organize).toBeDisabled();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select deck.pptx" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: enZotero.trash_originals }));
+    expect(organize).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    expect(screen.queryByText("Private")).toBeNull();
+    fireEvent.click(organize);
+    await waitFor(() => expect(bridge.organizeFile).toHaveBeenCalledTimes(2));
+    expect(chat.createChatSession).toHaveBeenCalledWith({ agent_id: "agent", title: "Zotero" }, { workspaceId: "ws" });
+    const prompt = chat.sendChatMessage.mock.calls[0]![1];
+    expect(JSON.parse(prompt.split("\n").at(-1))).toEqual({
+      collections: ["Papers", "Papers/LLM"], files: [{ index: 0, name: "paper.pdf" }, { index: 1, name: "deck.pptx" }],
+    });
+    expect(bridge.organizeFile).toHaveBeenNthCalledWith(1, "a", "Papers");
+    expect(bridge.organizeFile).toHaveBeenNthCalledWith(2, "b", "Talks/AI");
+    expect(bridge.importFile).not.toHaveBeenCalled();
+    expect(bridge.trash).not.toHaveBeenCalled();
+    expect(await screen.findByText("0 selected")).toBeVisible();
+  });
+
+  it("keeps failed files selected while completing the rest of the original selection", async () => {
+    const bridge = makeBridge({ organizeFile: vi.fn().mockRejectedValueOnce(new Error("Upload failed"))
+      .mockResolvedValueOnce({ id: "b", status: "imported", collection: "Talks" }) });
+    chat.listChatMessages.mockResolvedValue([{ chat_session_id: "session", role: "assistant", task_id: "task",
+      content: '[{"index":0,"path":"Papers"},{"index":1,"path":"Talks"}]' }]);
+    mount(bridge);
+    const paper = await screen.findByRole("checkbox", { name: "Select paper.pdf" });
+    const deck = screen.getByRole("checkbox", { name: "Select deck.pptx" });
+    fireEvent.click(paper);
+    fireEvent.click(deck);
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Organize" }));
+    expect(await screen.findByText("paper.pdf: Upload failed")).toBeVisible();
+    expect(await screen.findByText("1 transferred, 0 already in Zotero, 1 failed.")).toBeVisible();
+    expect(paper).toBeChecked();
+    expect(deck).not.toBeChecked();
+  });
+
+  it("leaves the selection and Zotero untouched for an out-of-scope plan", async () => {
+    const bridge = makeBridge();
+    chat.listChatMessages.mockResolvedValue([{ chat_session_id: "session", role: "assistant", task_id: "task",
+      content: '[{"index":1,"path":"Other"}]' }]);
+    mount(bridge);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Organize" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("invalid Zotero plan");
+    expect(bridge.organizeFile).not.toHaveBeenCalled();
+    expect(bridge.ensureCollection).not.toHaveBeenCalled();
+    expect(screen.getByText("1 selected")).toBeVisible();
+  });
+
   it("filters collections by what is typed and transfers into the chosen one", async () => {
     const bridge = makeBridge();
     mount(bridge);
@@ -115,7 +209,8 @@ describe("Zotero page", () => {
 
   it("creates a typed collection, honours move-to-Trash and reports failures", async () => {
     const bridge = makeBridge({
-      importFile: vi.fn(async (id: string) => (id === "a"
+      organizeFile: vi.fn(async (id: string, collection: string) => ({ id, status: "imported", collection })),
+    importFile: vi.fn(async (id: string) => (id === "a"
         ? { id, status: "imported", key: "K1", collection: "Inbox/2026", trashed: true }
         : { id, status: "failed", error: "disk gone" })),
     });
@@ -245,10 +340,18 @@ describe("Zotero page", () => {
   });
 
   it("offers Authorize when Zotero has no key yet and explains a disabled local API", async () => {
-    const bridge = makeBridge({ status: vi.fn().mockResolvedValue({ state: "needs_key", url: "u" }) });
+    const bridge = makeBridge({
+      status: vi.fn().mockResolvedValue({ state: "needs_key", url: "u" }),
+      authorize: vi.fn().mockResolvedValue({ remembered: false }),
+    });
     mount(bridge);
     fireEvent.click(await screen.findByRole("button", { name: "Authorize" }));
     await waitFor(() => expect(bridge.authorize).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select paper.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Organizer" }));
+    expect(screen.getByText(enZotero.status_needs_key)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Organize" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: enZotero.transfer })).toBeDisabled();
 
     const disabled = makeBridge({ status: vi.fn().mockResolvedValue({ state: "disabled", url: "u" }) });
     const view = mount(disabled);

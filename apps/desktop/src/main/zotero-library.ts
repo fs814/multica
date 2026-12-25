@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
+import { normalizeZoteroPath } from "@multica/core/zotero/collection-path";
 import type {
   ZoteroCatalog, ZoteroCollection, ZoteroFile, ZoteroImportResult, ZoteroRoot, ZoteroSource, ZoteroStatus,
 } from "@multica/core/zotero";
@@ -9,7 +10,7 @@ import type {
 /**
  * Zotero space, main-process half: finds the documents WeCom / WeChat keep
  * from chat history plus those in Downloads, and imports chosen ones into the
- * local Zotero desktop library through its local API (Zotero 7.1+, port 23119).
+ * local Zotero desktop library through its local API (Zotero 10+, port 23119).
  *
  * The renderer only ever passes ids from the last list(); paths never cross
  * the IPC boundary inbound. The local API write key is shared with
@@ -252,7 +253,7 @@ export class ZoteroLocalClient {
     }
     let response: Response;
     try {
-      response = await this.fetchImpl(url, { method, body: init.body, headers, signal: AbortSignal.timeout(init.timeoutMs ?? 120_000) });
+      response = await this.fetchImpl(url, { method, redirect: "error", body: init.body, headers, signal: AbortSignal.timeout(init.timeoutMs ?? 120_000) });
     } catch (error) {
       throw new ZoteroHttpError(0, `Zotero is not reachable at ${this.baseUrl} (${(error as Error).message})`);
     }
@@ -274,7 +275,7 @@ export class ZoteroLocalClient {
     if (this.serverId) return this.serverId;
     const response = await this.expect(await this.request("GET", `${this.api}/`), [200], "Zotero local API");
     const id = response.headers.get("Zotero-Server-ID");
-    if (!id) throw new Error("This Zotero can't accept files from other apps; update to Zotero 7.1 or newer");
+    if (!id) throw new Error("This Zotero can't accept files from other apps; update to Zotero 10 or newer");
     this.serverId = id;
     return id;
   }
@@ -301,11 +302,12 @@ export class ZoteroLocalClient {
     });
     if (response.status === 403) throw new Error("Authorization was denied in Zotero");
     const got = (await (await this.expect(response, [200], "Authorize")).json()) as { key: string; remember?: boolean };
-    this.key = got.key;
+    // Creating an item consumes a one-time grant before upload or cleanup can run.
+    // Keep the client unready unless the user explicitly allowed multiple writes.
+    this.key = got.remember === true ? got.key : null;
     this.keyLoaded = true;
-    // A one-time key ("Allow") is consumed by the first write: keep it in memory only.
-    if (got.remember) await this.saveKey(got.key);
-    return { remembered: !!got.remember };
+    if (this.key) await this.saveKey(this.key);
+    return { remembered: !!this.key };
   }
 
   async collections(): Promise<ZoteroCollection[]> {
@@ -334,22 +336,24 @@ export class ZoteroLocalClient {
     return key;
   }
 
-  async ensureCollection(path: string): Promise<ZoteroCollection> {
+  async ensureCollection(path: string, suggested = false): Promise<ZoteroCollection> {
     const names = path.split("/").map((n) => n.trim()).filter(Boolean);
     if (!names.length) throw new Error("Collection name is empty");
-    const known = new Map((await this.collections()).map((c) => [c.path, c.key]));
+    const known = await this.collections();
     let parent: string | false = false;
     let sofar = "";
     for (const name of names) {
-      sofar = sofar ? `${sofar}/${name}` : name;
-      let key = known.get(sofar);
-      if (!key) {
-        key = await this.postJson("collections", [{ name, parentCollection: parent }], `Create collection ${sofar}`);
-        known.set(sofar, key);
-      }
-      parent = key;
+      const next = sofar ? `${sofar}/${name}` : name;
+      const matches = known.filter((c) => suggested
+        ? c.path.normalize().toLowerCase() === next.normalize().toLowerCase()
+        : c.path === next);
+      if (suggested && matches.length > 1) throw new Error(`Ambiguous Zotero collection: ${next}`);
+      const found = matches.at(-1);
+      sofar = found?.path ?? next;
+      parent = found?.key ?? await this.postJson("collections", [{ name, parentCollection: parent }], `Create collection ${sofar}`);
+      if (!KEY.test(parent)) throw new Error("Invalid Zotero collection key");
     }
-    return { key: parent as string, path: names.join("/") };
+    return { key: parent as string, path: sofar };
   }
 
   async createAttachment(name: string, collectionKey: string, tags: string[]): Promise<string> {
@@ -408,6 +412,7 @@ export class ZoteroLocalClient {
   }
 }
 
+type ImportTarget = { key: string; trashOriginal: boolean } | { path: string };
 interface ImportRecord { serverId: string; key: string; collection: string; at: string }
 interface ImportState {
   version: 1;
@@ -471,14 +476,33 @@ export class ZoteroLibrary {
     return c;
   }
 
-  async importFile(id: string, collectionKey: string, trashOriginal: boolean): Promise<ZoteroImportResult> {
+  // Manual imports and agent batches across tabs share the same on-disk deduplication state.
+  private imports = Promise.resolve();
+
+  importFile(id: string, collectionKey: string, trashOriginal: boolean) {
+    return this.enqueueImport(id, { key: collectionKey, trashOriginal });
+  }
+
+  organizeFile(id: string, path: string) {
+    return this.enqueueImport(id, { path: normalizeZoteroPath(path) });
+  }
+
+  private enqueueImport(id: string, target: ImportTarget) {
+    const result = this.imports.then(() => this.transfer(id, target));
+    this.imports = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async transfer(id: string, target: ImportTarget): Promise<ZoteroImportResult> {
     const file = this.files.get(id);
     const result: ZoteroImportResult = { id, status: "failed", key: null, collection: "", trashed: false, error: "" };
     try {
       if (!file) throw new Error("This file is no longer listed; refresh the list");
-      if (!KEY.test(collectionKey)) throw new Error("Choose a Zotero collection");
-      result.collection = this.collectionPaths.get(collectionKey) ?? "";
-      const st = await stat(file.path);
+      if ("key" in target && !KEY.test(target.key)) throw new Error("Choose a Zotero collection");
+      const st = await lstat(file.path);
+      if (!st.isFile() || ("path" in target && (st.size !== file.size || st.mtime.getTime() !== Date.parse(file.modifiedAt)))) {
+        throw new Error("This file changed. Refresh the list and try again.");
+      }
       const md5 = await md5File(file.path);
       const serverId = await this.client.getServerId();
       const state = await this.state();
@@ -490,7 +514,12 @@ export class ZoteroLibrary {
         if (st.size > max) {
           throw new Error(`Too large for Zotero's local API (${Math.round(st.size / 1048576)} MB, limit ${Math.round(max / 1048576)} MB): drag it into Zotero instead`);
         }
-        const key = await this.client.createAttachment(file.name, collectionKey, ["multica", file.source]);
+        // A different recommendation on retry must not create an unused collection.
+        const collection = "path" in target
+          ? await this.client.ensureCollection(target.path, true)
+          : { key: target.key, path: this.collectionPaths.get(target.key) ?? "" };
+        result.collection = collection.path;
+        const key = await this.client.createAttachment(file.name, collection.key, ["multica", file.source]);
         try {
           await this.client.upload(key, file.path, file.name, md5);
           if ((await this.client.attachmentMd5(key)) !== md5) throw new Error(`Zotero item ${key} does not match the file after upload`);
@@ -506,7 +535,7 @@ export class ZoteroLibrary {
       await writePrivate(this.options.stateFile, JSON.stringify(state));
       const record = state.imports[md5]!;
       file.imported = { key: record.key, collection: record.collection, at: record.at };
-      if (trashOriginal) {
+      if ("key" in target && target.trashOriginal) {
         // Only after Zotero holds a verified copy.
         await this.options.trash(file.path);
         result.trashed = true;

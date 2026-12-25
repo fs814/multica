@@ -77,6 +77,8 @@ export interface LocalZoteroBridge {
   ensureCollection(path: string): Promise<unknown>;
   /** Import one listed file (by id from the last list()) into a collection. */
   importFile(id: string, collectionKey: string, trashOriginal: boolean): Promise<unknown>;
+  /** Resolve a proposed collection after duplicate verification. Always keep the original. */
+  organizeFile(id: string, collectionPath: string): Promise<unknown>;
   /** Show the file in Finder / Explorer. */
   reveal(id: string): Promise<unknown>;
   /** Preview the file: Quick Look on macOS, the default app elsewhere. */

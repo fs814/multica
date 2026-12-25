@@ -238,6 +238,7 @@ const desktopAPI = {
     ensureCollection: (path: string) => ipcRenderer.invoke("local-zotero:ensure-collection", path),
     importFile: (id: string, collectionKey: string, trashOriginal: boolean) =>
       ipcRenderer.invoke("local-zotero:import", id, collectionKey, trashOriginal),
+    organizeFile: (id: string, path: string) => ipcRenderer.invoke("local-zotero:organize", id, path),
     reveal: (id: string) => ipcRenderer.invoke("local-zotero:reveal", id),
     preview: (id: string) => ipcRenderer.invoke("local-zotero:preview", id),
     trash: (id: string) => ipcRenderer.invoke("local-zotero:trash", id),
