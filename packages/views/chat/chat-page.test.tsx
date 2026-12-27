@@ -9,6 +9,7 @@ import type { Agent } from "@multica/core/types";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { SidebarProvider } from "@multica/ui/components/ui/sidebar";
 import enCommon from "../locales/en/common.json";
+import enIssues from "../locales/en/issues.json";
 import enChat from "../locales/en/chat.json";
 import { AppShellProvider } from "../layout/app-shell-context";
 import {
@@ -16,7 +17,18 @@ import {
   type NavigationAdapter,
 } from "../navigation";
 
-const TEST_RESOURCES = { en: { common: enCommon, chat: enChat } };
+const TEST_RESOURCES = { en: { common: enCommon, chat: enChat, issues: enIssues } };
+
+const listIssueTableRows = vi.hoisted(() => vi.fn());
+vi.mock("@multica/core/api", async (original) => ({
+  ...(await original<typeof import("@multica/core/api")>()),
+  api: { listIssueTableRows },
+}));
+vi.mock("../issues/components/issue-detail", () => ({
+  IssueDetail: ({ issueId, leadingAction }: { issueId: string; leadingAction: React.ReactNode }) => (
+    <div>{leadingAction}<div>Discussion {issueId}</div></div>
+  ),
+}));
 
 const lastMessageListProps = vi.hoisted(() => ({
   current: null as null | { revealKey?: string | null; enterTransition?: string | null },
@@ -169,7 +181,10 @@ vi.mock("@multica/core/paths", () => ({
   spaceForPath: () => "chat",
   useCurrentWorkspace: () => ({ id: "ws-1", slug: "acme" }),
   useRequiredWorkspaceSlug: () => "acme",
-  useWorkspacePaths: () => ({ chat: () => "/acme/chat" }),
+  useWorkspacePaths: () => ({
+    chat: () => "/acme/chat",
+    chatSession: (id: string) => `/acme/chat?session=${id}`,
+  }),
 }));
 const platformWorkspace = vi.hoisted(() => ({ slug: "acme" }));
 vi.mock("@multica/core/platform", async (importOriginal) => ({
@@ -443,6 +458,81 @@ beforeEach(() => {
   mockArchiveOutcome.current = { moved: false };
   mockHasMessages.current = false;
   mockCurrentSession.current = null;
+});
+
+describe("Chat categories", () => {
+  const issue = { id: "issue-1", identifier: "DEMO-1", title: "Lighting", status: "custom-review", updated_at: "2026-01-02" };
+  beforeEach(() => {
+    listIssueTableRows.mockResolvedValue({ rows: [{ issue }], total: 1, next_cursor: null });
+  });
+
+  it("switches from a private session to an issue discussion without replacing the private selection", async () => {
+    const { replace, rerender } = renderPage("session=session-1");
+    expect(listIssueTableRows).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "My tasks" }));
+    expect(replace).toHaveBeenCalledWith("/acme/chat?view=issues");
+    replace.mockClear();
+    rerender({ search: "view=issues" });
+    expect(screen.queryByText("select-thread")).not.toBeInTheDocument();
+    expect(screen.queryByText("new-chat-button")).not.toBeInTheDocument();
+    expect(mockChatContextItems).toHaveBeenLastCalledWith("ws-1", false);
+    fireEvent.click(await screen.findByText("Lighting"));
+    expect(screen.getByText("Discussion issue-1")).toBeInTheDocument();
+    expect(screen.queryByText("chat-input")).not.toBeInTheDocument();
+    expect(storeRef.current.activeSessionId).toBe("session-1");
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "My chats" }));
+    expect(replace).toHaveBeenCalledWith("/acme/chat?session=session-1");
+    rerender({ search: "session=session-1" });
+    expect(screen.queryByText("Discussion issue-1")).not.toBeInTheDocument();
+    expect(screen.getByText("select-thread")).toBeInTheDocument();
+  });
+
+  it("returns to issue history on a compact screen and follows a private chat link", async () => {
+    layout.width = FOLD_INNER_PORTRAIT;
+    const { rerender } = renderPage("view=issues");
+    fireEvent.click(await screen.findByText("Lighting"));
+    expect(screen.queryByText("My chats")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "My tasks" }));
+    expect(await screen.findByText("Lighting")).toBeInTheDocument();
+    rerender({ search: "session=session-2" });
+    expect(storeRef.current.activeSessionId).toBe("session-2");
+    expect(screen.queryByText("Lighting")).not.toBeInTheDocument();
+  });
+
+  it("keeps the switch available when the issue request fails and can retry", async () => {
+    listIssueTableRows.mockRejectedValueOnce(new Error("Offline"));
+    renderPage("view=issues");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load issues.");
+    expect(screen.getByRole("button", { name: "My chats" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Lighting")).toBeInTheDocument();
+  });
+
+  it("keeps search and pagination within the signed-in user’s tasks", async () => {
+    listIssueTableRows.mockResolvedValueOnce({ rows: [{ issue }], total: 2, next_cursor: "older" })
+      .mockResolvedValueOnce({
+        rows: [{ issue: { ...issue, id: "issue-2", title: "Shadows" } }],
+        total: 2,
+        next_cursor: null,
+      })
+      .mockResolvedValueOnce({ rows: [], total: 0, next_cursor: null });
+    renderPage("view=issues");
+    fireEvent.click(await screen.findByText("Load more"));
+    expect(await screen.findByText("Shadows")).toBeInTheDocument();
+    const scope = { kind: "my", relation: "any" };
+    expect(listIssueTableRows.mock.calls[0]?.[0].query.scope).toEqual(scope);
+    expect(listIssueTableRows.mock.lastCall?.[0]).toMatchObject({
+      query: { scope, sort: { field: "last_activity", direction: "desc" } },
+      page: { cursor: "older" },
+    });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "DEMO-7" } });
+    expect(await screen.findByText("No issues match this view.")).toBeInTheDocument();
+    expect(listIssueTableRows.mock.lastCall?.[0]).toMatchObject({
+      query: { scope, search: "DEMO-7" },
+      page: { cursor: null },
+    });
+  });
 });
 
 describe("ChatPage URL synchronization", () => {

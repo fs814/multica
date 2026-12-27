@@ -9,6 +9,7 @@ import {
   FileQuestion,
   FileText,
   Folder,
+  FolderInput,
   Lock,
   Plus,
 } from "@multica/ui/icons";
@@ -17,12 +18,13 @@ import { TruncatedTooltip } from "@multica/ui/components/common/truncated-toolti
 import { PageHeader } from "../../layout/page-header";
 import { useV1DocsTreeVisible } from "../../layout/v1-docs-tree-column";
 import { CollectionPageState } from "../../layout/collection-page";
-import { AppLink } from "../../navigation";
+import { AppLink, useNavigation } from "../../navigation";
 import { useT } from "../../i18n";
 import { usePrefetchDoc, useWarmDocPage } from "./use-prefetch-doc";
 import { DocNameDialog, useNewDoc, type DocNameForm } from "./doc-tree";
 import type { DocFolderBridge } from "@multica/core/docs/linked-folders";
 import { LinkedFolders } from "./linked-folders";
+import { DocsOrganizer } from "./docs-organizer";
 import { DocsIntro } from "./docs-intro";
 
 export function DocsHomePage({
@@ -34,7 +36,8 @@ export function DocsHomePage({
 }) {
   const { t } = useT("docs");
   const wsId = useWorkspaceId();
-  const [linked, setLinked] = useState(false);
+  const { searchParams, push } = useNavigation();
+  const linked = folderId ? null : searchParams.get("linked");
   const p = useWorkspacePaths();
   const docsTreeVisible = useV1DocsTreeVisible();
   const tree = useQuery(docTreeOptions(wsId));
@@ -68,7 +71,11 @@ export function DocsHomePage({
     : undefined;
   const missingFolder = !!folderId && !!tree.data && !folder;
   const empty = !!tree.data && !folders.length && !docs.length;
-  const headerTitle = folder?.title ?? t(($) => $.kb);
+  const headerTitle = linked ? t($ => $.linked.title) : folder?.title ?? t(($) => $.kb);
+  const openLinked = (target: string) => push(p.docs() + "?linked=" + encodeURIComponent(target));
+
+  const openSource = (id: string, file?: string) => push(p.docs() + "?linked=" + encodeURIComponent(id)
+    + (file ? "&file=" + encodeURIComponent(file) : ""));
 
   const renderList = (
     listFolders: typeof folders,
@@ -204,15 +211,24 @@ export function DocsHomePage({
             </h1>
           </TruncatedTooltip>
         </div>
-        {!folderId && (
-          <Button type="button" size="sm" variant={linked ? "secondary" : "outline"}
-            aria-pressed={linked} onClick={() => setLinked(value => !value)}>
-            <Folder />{linked ? t($ => $.linked.workspace) : t($ => $.linked.title)}
+        {linked ? (
+          <Button size="sm" variant="outline" onClick={() => push(p.docs())}>
+            <Folder />{t($ => $.linked.workspace)}
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => openLinked(docsTreeVisible ? "list" : "add")}>
+            <FolderInput />{docsTreeVisible ? t($ => $.linked.title)
+              : folderBridge ? t($ => $.linked.local_git) : t($ => $.linked.git_only)}
           </Button>
         )}
       </PageHeader>
-      {linked && !folderId ? (
-        <LinkedFolders key={wsId} workspace={wsId} bridge={folderBridge} />
+      {folderBridge && !linked && !folderId && <div className="shrink-0 px-4 pt-3">
+        <DocsOrganizer key={wsId} workspace={wsId} bridge={folderBridge} navigate={openSource} />
+      </div>}
+      {linked ? (
+        <LinkedFolders key={wsId} workspace={wsId} bridge={folderBridge} view={linked} navigate={openLinked} initialFile={searchParams.get("file")}
+          organizer={(opened, current) => <DocsOrganizer workspace={wsId} bridge={folderBridge}
+            navigate={openSource} opened={opened} current={current} />} />
       ) : body ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">{body}</div>
       ) : (

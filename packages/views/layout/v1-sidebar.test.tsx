@@ -68,6 +68,7 @@ const navState = vi.hoisted(() => ({
   sessions: [
     {
       id: "sess-ag-1",
+      creator_id: "u-1",
       agent_id: "ag-1",
       status: "active",
       is_project_main: false,
@@ -683,6 +684,7 @@ describe("V1Sidebar (Plan 1: dynamic/static separation + independent Issues sect
     navState.sessions = [
       {
         id: "sess-ag-1",
+        creator_id: "u-1",
         agent_id: "ag-1",
         status: "active",
         is_project_main: false,

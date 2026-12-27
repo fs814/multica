@@ -11,9 +11,22 @@ Docs are organized into two sections in every workspace: **Workspace** (shared w
 
 ## Read a linked folder
 
-On the Docs home page, choose **Linked folders**. Paste the HTTPS URL of a public GitHub or Gitee repository or folder, such as `https://github.com/owner/project/tree/main/docs`. In Desktop, use **Browse** or enter the corresponding local folder, then choose **Link folder**.
+In the Docs sidebar or **+** menu, choose **Add local / Git folder**. Click **Browse** and select a GitHub or Gitee checkout or a folder inside it. Desktop links it immediately, preferring the Git remote named `upstream`. Select your checkout once on each device. Choosing the same repository and subfolder again updates the local path on that device.
+
+To override detection, paste a public GitHub or Gitee folder URL before browsing, then choose **Link folder**. On Web, choose **Add Git folder** and paste the URL.
 
 Desktop uses the local folder whenever it exists, even when empty. If the folder is missing, it reads the Git folder. Choose **Refresh** to check again. Web reads the public Git folder directly. Links stay on this device in this workspace. Supported text and Markdown files up to 1 MiB open read-only. **Unlink** removes the link and leaves the files in place.
+
+Workspace agents running on this device can search and read linked documents on demand. Ask an agent to “Find the deployment steps in my linked Docs and cite the repository and file path.” The agent may use the text it reads in its response. Link the folder on each device that runs your agents. **Unlink** prevents further reads through this link.
+
+## Organize My Docs
+
+On Desktop, link `~/sourcecode/Settings/markdown` in this workspace. **My Docs** shows this local knowledge base and remembers your agent. **Open** displays `README.md`. Browsing another linked folder leaves the import destination unchanged.
+
+- **Organize Docs** uses file paths and the selected agent to build `Topics.md`. It skips generated pages and the `passwd` directory. An index is marked partial if it exceeds 2,000 files, 2,000 directories or the 220,000-character entry budget.
+- Enter a website URL or a path relative to the linked folder, or click **Add local file** to choose a text or Markdown file up to 1 MiB. Desktop also accepts absolute paths and `~/` paths and asks before reading a file outside your linked folders. Press Enter or click **Organize into Docs** to send the text or URL to your agent in a new chat and save a note with its source.
+
+Desktop files notes in the local topics defined by `.multica-docs.json`. Unclassified notes go to `inbox/`. The agent receives up to 32,000 characters of text or the website URL. Imported local notes retain the source text, and website notes include the original URL. The generated note must fit within 1 MiB. Successful saves refresh `README.md` and `catalog/`. Click the saved path to open the note. Desktop never commits or pushes these files.
 
 ## Create and organize docs
 
@@ -82,6 +95,9 @@ Link a doc in an issue or comment, and tell the agent what to change and what to
 
 ```bash
 multica doc search "onboarding"
+multica doc linked list
+multica doc linked search <folder-id> "onboarding"
+multica doc linked read <folder-id> <path>
 multica doc get <doc-id> --output content
 multica doc edit <doc-id> --old "Owner: TBD" --new "Owner: Dana"
 multica doc update <doc-id> --base-revision <revision> --content-file ./doc.md

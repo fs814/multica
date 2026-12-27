@@ -42,6 +42,10 @@ describe("useDocSidebarStore", () => {
 
   it("persists state per workspace and isolates across workspace switches", async () => {
     useDocSidebarStore.getState().setFolderExpanded("specs", true);
+    const link = { id: "manual", git: "https://github.com/team/manual" };
+    useDocSidebarStore.getState().setDocsSource({ ...link, ...{ local: "/never-duplicate-this-path" } });
+    useDocSidebarStore.getState().setOrganizerAgent("agent-a");
+    expect(localStorage.getItem("multica_doc_sidebar:ws-a")).not.toContain("never-duplicate");
     useDocSidebarStore.getState().setSort("updated");
     useDocSidebarStore.getState().setShowCount(true);
 
@@ -49,6 +53,8 @@ describe("useDocSidebarStore", () => {
     setCurrentWorkspace("ws-b", "id-b");
     await Promise.resolve();
     expect(useDocSidebarStore.getState().expandedFolderIds).toEqual([]);
+    expect(useDocSidebarStore.getState().docsSource).toBeUndefined();
+    expect(useDocSidebarStore.getState().organizerAgentId).toBe("");
     expect(useDocSidebarStore.getState().sort).toBe("manual");
     expect(useDocSidebarStore.getState().showCount).toBe(false);
 
@@ -56,6 +62,8 @@ describe("useDocSidebarStore", () => {
     setCurrentWorkspace("ws-a", "id-a");
     await Promise.resolve();
     expect(useDocSidebarStore.getState().expandedFolderIds).toEqual(["specs"]);
+    expect(useDocSidebarStore.getState().docsSource).toEqual(link);
+    expect(useDocSidebarStore.getState().organizerAgentId).toBe("agent-a");
     expect(useDocSidebarStore.getState().sort).toBe("updated");
     expect(useDocSidebarStore.getState().showCount).toBe(true);
   });

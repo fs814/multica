@@ -1,5 +1,8 @@
 {
   "page": {
+    "my_chats": "我的聊天",
+    "my_tasks": "我的任务",
+    "select_issue": "选择任务，查看或发表留言",
     "title": "聊天",
     "no_agent_title": "还没有可以对话的智能体",
     "no_agent_description": "创建一个智能体后，就能在这里和它聊需求，让它拆成任务。",

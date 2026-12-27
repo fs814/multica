@@ -231,6 +231,10 @@ const desktopAPI = {
     prune: (resource: string, all: boolean) => ipcRenderer.invoke("local-containers:prune", resource, all),
   },
   docFolders: {
+    knowledgeBase: (ws: string) => ipcRenderer.invoke("doc-folders:knowledge-base", ws),
+    saveMarkdown: (ws: string, id: string, entry: import("@multica/core/docs/linked-folders").KnowledgeEntry) =>
+      ipcRenderer.invoke("doc-folders:save-markdown", ws, id, entry),
+    readLocalFile: (ws: string, path: string) => ipcRenderer.invoke("doc-folders:read-local-file", ws, path),
     pick: () => ipcRenderer.invoke("doc-folders:pick"),
     list: (ws: string) => ipcRenderer.invoke("doc-folders:list", ws),
     add: (ws: string, local: string, git: string) => ipcRenderer.invoke("doc-folders:add", ws, local, git),

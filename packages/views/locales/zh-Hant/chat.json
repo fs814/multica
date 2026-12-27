@@ -1,5 +1,8 @@
 {
   "page": {
+    "my_chats": "我的對話",
+    "my_tasks": "我的任務",
+    "select_issue": "選擇任務，查看或發表留言",
     "title": "聊天",
     "no_agent_title": "還沒有可以對話的 AI 代理",
     "no_agent_description": "建立一個 AI 代理後，就能在這裡和它聊需求，讓它拆成任務。",

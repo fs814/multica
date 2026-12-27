@@ -9,7 +9,13 @@ import {
 import { defaultStorage } from "../platform/storage";
 import type { DocTreeSort } from "./tree";
 
+type DocsSource = { id: string; git: string };
 interface DocSidebarState {
+  // Undefined denotes a pre-organizer workspace. Null is an explicit Workspace docs choice.
+  docsSource: DocsSource | null | undefined;
+  organizerAgentId: string;
+  setDocsSource: (source: DocsSource | null) => void;
+  setOrganizerAgent: (id: string) => void;
   /** Expanded folder IDs in the current workspace. Empty by default. */
   expandedFolderIds: string[];
   /** Local display sort; `manual` follows team-shared server positions. */
@@ -35,6 +41,8 @@ interface DocSidebarState {
 
 type PersistedDocSidebar = Pick<
   DocSidebarState,
+  | "docsSource"
+  | "organizerAgentId"
   | "expandedFolderIds"
   | "sort"
   | "showCount"
@@ -44,6 +52,8 @@ type PersistedDocSidebar = Pick<
 >;
 
 const INITIAL: PersistedDocSidebar = {
+  docsSource: undefined,
+  organizerAgentId: "",
   expandedFolderIds: [],
   sort: "manual",
   showCount: false,
@@ -64,6 +74,8 @@ export const useDocSidebarStore = create<DocSidebarState>()(
   persist(
     (set) => ({
       ...INITIAL,
+      setDocsSource: (source) => set({ docsSource: source ? { id: source.id, git: source.git } : null }),
+      setOrganizerAgent: (id) => set({ organizerAgentId: id }),
       setFolderExpanded: (folderId, expanded) =>
         set((s) => {
           const has = s.expandedFolderIds.includes(folderId);
@@ -105,6 +117,8 @@ export const useDocSidebarStore = create<DocSidebarState>()(
       storage: createJSONStorage(() => createWorkspaceAwareStorage(defaultStorage)),
       version: 1,
       partialize: (state): PersistedDocSidebar => ({
+        docsSource: state.docsSource,
+        organizerAgentId: state.organizerAgentId,
         expandedFolderIds: state.expandedFolderIds,
         sort: state.sort,
         showCount: state.showCount,
@@ -123,6 +137,9 @@ export const useDocSidebarStore = create<DocSidebarState>()(
           ...current,
           ...INITIAL,
           expandedFolderIds,
+          docsSource: typeof p.docsSource?.id === "string" && typeof p.docsSource.git === "string"
+            ? { id: p.docsSource.id, git: p.docsSource.git } : p.docsSource === null ? null : undefined,
+          organizerAgentId: typeof p.organizerAgentId === "string" ? p.organizerAgentId : "",
           sort: normalizeSort(p.sort),
           showCount: typeof p.showCount === "boolean" ? p.showCount : INITIAL.showCount,
           workspaceCollapsed:

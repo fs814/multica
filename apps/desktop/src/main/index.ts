@@ -924,6 +924,9 @@ if (is.dev) {
   app.setName("Multica");
 }
 
+// Use the same linked Docs registrations for the Desktop-managed daemon.
+process.env.MULTICA_DESKTOP_DOCS_ROOT = join(app.getPath("userData"), "doc-folders");
+
 if (process.env.MULTICA_DISABLE_HARDWARE_ACCELERATION === "1") {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch("disable-gpu-compositing");

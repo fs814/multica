@@ -11,9 +11,22 @@ Os documentos de cada espaço de trabalho ficam organizados em duas seções: **
 
 ## Ler uma pasta vinculada
 
-Na página Documentos, abra **Pastas vinculadas** e cole a URL HTTPS de um repositório ou pasta pública do GitHub ou Gitee. No Desktop, use **Procurar** ou digite o caminho local e selecione **Vincular pasta**.
+Na barra lateral de Documentos ou no menu **+**, escolha **Adicionar pasta local / Git**. Clique em **Procurar** e selecione um repositório clonado do GitHub ou Gitee ou uma de suas subpastas. O Desktop cria o vínculo imediatamente e dá preferência ao remoto chamado `upstream`. Selecione a pasta uma vez em cada dispositivo. Selecionar novamente a mesma pasta do mesmo repositório atualiza apenas o caminho local nesse dispositivo.
+
+Para indicar outro endereço, cole a URL de uma pasta pública do GitHub ou Gitee antes de procurar a pasta local e escolha **Vincular pasta**. Na Web, escolha **Adicionar pasta Git** e cole a URL.
 
 O Desktop lê a pasta local mesmo vazia e usa o Git quando ela não existe. Selecione **Atualizar** para conferir novamente. A Web lê a pasta pública do Git diretamente. Os vínculos ficam neste dispositivo e espaço de trabalho. Arquivos de texto e Markdown de até 1 MiB abrem em modo de leitura. **Desvincular** mantém os arquivos.
+
+Os agentes do espaço de trabalho executados neste dispositivo podem pesquisar e ler documentos vinculados sob demanda. Experimente pedir “Encontre as etapas de implantação nos documentos vinculados e cite o repositório e o caminho do arquivo”. O agente pode citar na resposta os trechos que leu. Vincule a pasta em cada dispositivo que executa seus agentes. Desvincular a pasta impede novas leituras por esse vínculo.
+
+## Organizar Meus documentos
+
+No Desktop, vincule `~/sourcecode/Settings/markdown` ao espaço. **Meus documentos** exibe a base local e memoriza o agente. **Abrir** mostra `README.md`. Navegar em outra pasta mantém o destino das importações.
+
+- **Organizar documentos** usa os caminhos para criar `Topics.md` com o agente. Ignora páginas geradas e `passwd`. O índice inclui até 2.000 documentos, 2.000 pastas ou 220.000 caracteres de entradas.
+- Insira uma URL ou um caminho relativo à pasta vinculada ou clique em **Adicionar arquivo local** para escolher um arquivo de texto ou Markdown de até 1 MiB. O Desktop também aceita caminhos absolutos ou iniciados por `~/` e pede permissão antes de ler arquivos fora das pastas vinculadas. Pressione Enter ou clique em **Adicionar aos documentos** para enviar o texto ou a URL ao agente em uma nova conversa e salvar uma nota com a fonte.
+
+O Desktop salva as notas nas pastas locais definidas por `.multica-docs.json` ou em `inbox/` quando não há classificação. O agente recebe os primeiros 32.000 caracteres ou a URL. A nota inclui o texto original do arquivo ou a URL do site e tem limite de 1 MiB. Ao salvar, o Desktop atualiza `README.md` e `catalog/` sem commit nem push. Clique no caminho para abrir a nota.
 
 ## Criar e organizar documentos
 
@@ -82,6 +95,9 @@ Vincule um documento em uma tarefa ou comentário e diga ao agente o que mudar e
 
 ```bash
 multica doc search "onboarding"
+multica doc linked list
+multica doc linked search <folder-id> "onboarding"
+multica doc linked read <folder-id> <path>
 multica doc get <doc-id> --output content
 multica doc edit <doc-id> --old "Owner: TBD" --new "Owner: Dana"
 multica doc update <doc-id> --base-revision <revision> --content-file ./doc.md

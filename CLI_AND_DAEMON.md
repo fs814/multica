@@ -1587,6 +1587,23 @@ Use `add` and `remove` to change only the listed skills. `set` replaces the enti
 
 ## Docs
 
+### Linked Desktop folders
+
+Workspace agents on this machine can read the folders linked under **Docs** in Desktop. Use the workspace ID of the linked folder. All four commands return JSON.
+
+```bash
+multica doc linked list
+multica doc linked list <folder-id> [directory]
+multica doc linked search <folder-id> "onboarding" [directory]
+multica doc linked read <folder-id> <path>
+```
+
+Paths are relative to the link. Search matches file paths and UTF-8 text, with a 1 MiB file limit. Narrow the directory if `partial` is true. Git requests use the public contents API only when the local root is absent or the link has no local path. Queries stay on the machine. Content returned to an agent may enter its model context and replies.
+
+Desktop passes the active profile to its daemon. For a standalone shell, `MULTICA_DESKTOP_DOCS_ROOT` can point to the active Desktop profile's absolute `doc-folders` directory. Agent runs use the workspace directory selected by the daemon.
+
+### Workspace documents
+
 Manage workspace and personal (`Only me`) docs, folders, version history, and doc discussions:
 
 ```bash

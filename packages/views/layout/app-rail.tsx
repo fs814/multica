@@ -83,7 +83,7 @@ function useRailBadges(guest: boolean): Partial<Record<RailSpaceId, RailBadge>> 
   const wsId = useCurrentWorkspace()?.id;
   const memberWsId = guest ? undefined : wsId;
   const p = useWorkspacePaths();
-  const { pathname } = useNavigation();
+  const { pathname, searchParams } = useNavigation();
   const inboxUnread = useInboxUnreadCount(wsId);
   useInboxSnoozeWake(wsId);
   const inboxBadge = useSidebarTreeStore((s) => s.inboxSettings.railBadge);
@@ -91,7 +91,7 @@ function useRailBadges(guest: boolean): Partial<Record<RailSpaceId, RailBadge>> 
   const floatingChatOpen = useChatStore((s) => s.isOpen);
   const chatUnread = useChatUnreadCount(
     memberWsId,
-    floatingChatOpen || isPathWithin(pathname, p.chat()),
+    floatingChatOpen || (isPathWithin(pathname, p.chat()) && searchParams.get("view") !== "issues"),
   );
 
   const offlineRuns = useOwnOfflineRunsAlert(memberWsId);

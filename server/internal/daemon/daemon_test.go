@@ -660,6 +660,22 @@ func TestTaskMulticaEnvironmentIncludesPrivateConfigRoot(t *testing.T) {
 	}
 }
 
+func TestLinkedDocsTaskEnvironment(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("MULTICA_DESKTOP_DOCS_ROOT", root)
+	for _, enabled := range []bool{false, true} {
+		env := taskMulticaEnvironment(Task{WorkspaceID: "workspace-test", DocsEnabled: enabled},
+			"codex", "agent-name", "mat_fixture", "/task/config", "/task/workspaces", "https://task.example", 19514, 3, "/task/tmp")
+		want := ""
+		if enabled {
+			want = filepath.Join(root, "workspace-test")
+		}
+		if got := env["MULTICA_LINKED_DOCS_DIR"]; got != want {
+			t.Errorf("linked Docs directory = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestHermesTaskEnvPassthroughCoversTaskEnvironment(t *testing.T) {
 	t.Parallel()
 	names := execenv.HermesTaskEnvPassthroughNames()
@@ -670,7 +686,7 @@ func TestHermesTaskEnvPassthroughCoversTaskEnvironment(t *testing.T) {
 		}
 		seen[name] = true
 	}
-	env := taskMulticaEnvironment(Task{ID: "task-test", AgentID: "agent-test", WorkspaceID: "workspace-test", QuickCreatePrompt: "create work"},
+	env := taskMulticaEnvironment(Task{ID: "task-test", AgentID: "agent-test", WorkspaceID: "workspace-test", DocsEnabled: true, QuickCreatePrompt: "create work"},
 		"hermes", "agent-name", "mat_fixture", "/task/config", "/task/workspaces", "https://task.example", 19514, 3, "/task/tmp")
 	for name := range env {
 		if strings.HasPrefix(name, "MULTICA_") && !seen[name] {

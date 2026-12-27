@@ -35,6 +35,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 	"github.com/multica-ai/multica/server/internal/daemon/localenv"
 	"github.com/multica-ai/multica/server/internal/daemon/repocache"
+	"github.com/multica-ai/multica/server/internal/linkeddocs"
 	"github.com/multica-ai/multica/server/internal/selfexec"
 	"github.com/multica-ai/multica/server/internal/util"
 	"github.com/multica-ai/multica/server/pkg/agent"
@@ -233,6 +234,11 @@ func taskMulticaEnvironment(task Task, provider, agentName, token, configRoot, w
 		"MULTICA_PROJECT_MEMORY_CONTEXT":  filepath.Join(filepath.Dir(configRoot), "project-memory", "context.json"),
 		"MULTICA_PROJECT_MEMORY_SNAPSHOT": filepath.Join(filepath.Dir(configRoot), "project-memory", "snapshot.json"),
 		"MULTICA_WORKFLOW_EXECUTION_ID":   task.WorkflowExecutionID,
+	}
+	if task.DocsEnabled {
+		if dir := linkeddocs.DesktopDir(task.WorkspaceID); dir != "" {
+			env[linkeddocs.TaskDirEnv] = dir
+		}
 	}
 	// The daemon's own API clients trust MULTICA_CA_BUNDLE, but providers strip
 	// inherited MULTICA_* variables from the run, so the CLI the agent calls

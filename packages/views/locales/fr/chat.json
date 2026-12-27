@@ -1,5 +1,8 @@
 {
   "page": {
+    "my_chats": "Mes discussions",
+    "my_tasks": "Mes tâches",
+    "select_issue": "Sélectionnez une tâche pour lire ou ajouter des commentaires.",
     "title": "Discussion",
     "no_agent_title": "Aucun agent avec qui discuter pour l'instant",
     "no_agent_description": "Créez un agent, puis décrivez-lui une demande ici pour qu'il la transforme en tâches.",

@@ -23,7 +23,7 @@ const state = vi.hoisted(() => ({
   inboxItems: undefined as InboxItem[] | undefined,
   appForeground: true,
   inboxUnread: 0,
-  chatSessions: [] as { id: string; unread_count?: number }[],
+  chatSessions: [] as { id: string; unread_count?: number; is_project_main?: boolean }[],
   chat: { activeSessionId: null as string | null, isOpen: false },
   offlineRuns: null as { count: number } | null,
   desktop: false,
@@ -78,10 +78,14 @@ vi.mock("@multica/core/inbox/queries", async (importOriginal) => {
   };
 });
 vi.mock("@multica/core/inbox/use-snooze-wake", () => ({ useInboxSnoozeWake: () => {} }));
+vi.mock("@multica/core/auth", () => ({
+  useAuthStore: (selector: (auth: { user: { id: string } }) => unknown) =>
+    selector({ user: { id: "user-1" } }),
+}));
 vi.mock("@multica/core/chat/queries", () => ({
   chatSessionsOptions: (wsId: string) => ({
     queryKey: ["chat", wsId, "sessions"],
-    queryFn: async () => state.chatSessions,
+    queryFn: async () => state.chatSessions.map((session) => ({ creator_id: "user-1", ...session })),
   }),
 }));
 // Callable-store shape (selectorFn + getState) per the repo testing rules.
@@ -121,7 +125,9 @@ function renderRail(children?: ReactNode, rail: ReactNode = <AppRail />) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
-  client.setQueryData(["chat", "ws-1", "sessions"], state.chatSessions);
+  client.setQueryData(["chat", "ws-1", "sessions"],
+    state.chatSessions.map((session) => ({ creator_id: "user-1", ...session })),
+  );
   if (state.inboxItems) client.setQueryData(["inbox", "ws-1", "list"], state.inboxItems);
   const tree = () => (
     <QueryClientProvider client={client}>
@@ -516,6 +522,18 @@ describe("AppRail chat badge", () => {
     state.chat = { activeSessionId: "a", isOpen: false };
     renderRail();
     expect(chatBadge()).toHaveAttribute("aria-label", "3");
+  });
+
+  it("counts a remembered direct chat while My tasks is open and skips project channels", () => {
+    state.chatSessions = [
+      { id: "a", unread_count: 2 },
+      { id: "b", unread_count: 5, is_project_main: true },
+    ];
+    state.pathname = "/acme/chat";
+    state.search = "view=issues";
+    state.chat = { activeSessionId: "a", isOpen: false };
+    renderRail();
+    expect(chatBadge()).toHaveAttribute("aria-label", "2");
   });
 
   it("excludes the session open in the floating window off-route", () => {

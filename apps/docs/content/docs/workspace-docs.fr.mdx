@@ -11,9 +11,22 @@ Les documents de chaque espace de travail sont organisés en deux sections : **E
 
 ## Lire un dossier lié
 
-Depuis la page Documents, ouvrez **Dossiers liés** et collez l’URL HTTPS d’un dépôt ou dossier public GitHub ou Gitee. Sur Desktop, cliquez sur **Parcourir** ou saisissez le chemin du dossier local, puis choisissez **Lier un dossier**.
+Dans la barre latérale Documents ou son menu **+**, choisissez **Ajouter un dossier local / Git**. Cliquez sur **Parcourir** et sélectionnez un dépôt cloné depuis GitHub ou Gitee ou l’un de ses sous-dossiers. Desktop le lie immédiatement en privilégiant le dépôt distant nommé `upstream`. Sélectionnez le dossier une fois sur chaque appareil. Si vous sélectionnez à nouveau le même dossier du même dépôt, seul le chemin local de cet appareil change.
+
+Pour choisir une autre adresse, collez l’URL d’un dossier public GitHub ou Gitee avant de parcourir les dossiers, puis choisissez **Lier un dossier**. Sur le Web, choisissez **Ajouter un dossier Git** et collez l’URL.
 
 Desktop lit le dossier local même vide et utilise Git en son absence. Cliquez sur **Actualiser** pour vérifier à nouveau. Le Web utilise directement le dossier Git public. Les liens restent sur cet appareil dans cet espace de travail. Les fichiers texte et Markdown de 1 Mio maximum sont en lecture seule. **Dissocier** conserve les fichiers.
+
+Les agents de l’espace de travail qui s’exécutent sur cet appareil peuvent rechercher et lire les documents liés à la demande. Demandez par exemple « Trouve les étapes de déploiement dans mes documents liés et cite le dépôt et le chemin du fichier. » L’agent peut citer les passages lus dans sa réponse. Liez le dossier sur chaque appareil qui exécute vos agents. Supprimer le lien empêche les lectures ultérieures via ce lien.
+
+## Organiser mes documents
+
+Sur Desktop, liez `~/sourcecode/Settings/markdown` à cet espace. **Mes documents** affiche la base locale et mémorise l’agent. **Ouvrir** affiche `README.md`. La destination reste la même quand vous parcourez un autre dossier.
+
+- **Organiser les documents** utilise les chemins pour créer `Topics.md` avec l’agent. Les index générés et `passwd` sont ignorés. La limite est de 2 000 documents, 2 000 dossiers ou 220 000 caractères pour les entrées.
+- Saisissez une URL ou un chemin relatif au dossier lié, ou cliquez sur **Ajouter un fichier local** pour choisir un fichier texte ou Markdown de 1 Mio maximum. Desktop accepte aussi les chemins absolus ou commençant par `~/` et demande votre accord avant de lire un fichier hors des dossiers liés. Appuyez sur Entrée ou cliquez sur **Ajouter aux documents** pour envoyer le texte ou l’URL à l’agent dans une nouvelle conversation et enregistrer une note avec sa source.
+
+Desktop classe les notes dans les dossiers définis par `.multica-docs.json` ou dans `inbox/` en cas de doute. L’agent reçoit les 32 000 premiers caractères ou l’URL. La note conserve le texte du fichier local ou l’URL de la page. Elle est limitée à 1 Mio. Desktop actualise `README.md` et `catalog/` sans commit ni push. Cliquez sur le chemin pour ouvrir la note.
 
 ## Créer et organiser des documents
 
@@ -82,6 +95,9 @@ Liez un document dans une tâche ou un commentaire, et dites à l'agent ce qu'il
 
 ```bash
 multica doc search "onboarding"
+multica doc linked list
+multica doc linked search <folder-id> "onboarding"
+multica doc linked read <folder-id> <path>
 multica doc get <doc-id> --output content
 multica doc edit <doc-id> --old "Owner: TBD" --new "Owner: Dana"
 multica doc update <doc-id> --base-revision <revision> --content-file ./doc.md

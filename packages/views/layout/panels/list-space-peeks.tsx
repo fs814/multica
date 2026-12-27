@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@multica/core/auth";
+import { directChats } from "../../chat/lib/direct-chats";
 import { useChatStore } from "@multica/core/chat";
 import { useSetChatSessionArchived } from "@multica/core/chat/mutations";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
@@ -24,6 +26,7 @@ export function ChatPeek() {
   const { push } = useNavigation();
   const { data: sessions = EMPTY_SESSIONS } = useQuery(chatSessionsOptions(wsId));
   const { data: agents = EMPTY_AGENTS } = useQuery(agentListOptions(wsId));
+  const userId = useAuthStore((state) => state.user?.id);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const setArchived = useSetChatSessionArchived();
 
@@ -32,7 +35,7 @@ export function ChatPeek() {
       <PanelHeader title={t(($) => $.page.title)} />
       <div className="min-h-0 flex-1 overflow-hidden px-2 py-1">
         <ChatThreadList
-          sessions={sessions}
+          sessions={directChats(sessions, userId)}
           agents={agents}
           activeSessionId={activeSessionId}
           onSelectSession={(session) => push(`${p.chat()}?session=${session.id}`)}

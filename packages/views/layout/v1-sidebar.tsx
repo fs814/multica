@@ -1158,7 +1158,7 @@ function V1WorkspaceSidebarContent({
   const onAutomation = isPathWithin(pathname, p.autopilots());
   const onChat = isPathWithin(pathname, p.chat());
   const onDirectory = isPathWithin(pathname, p.agents()) || isPathWithin(pathname, p.squads());
-  const chatUnread = useChatUnreadCount(memberWsId, onChat);
+  const chatUnread = useChatUnreadCount(memberWsId, onChat && searchParams.get("view") !== "issues");
   const onRuntimes = isPathWithin(pathname, p.runtimes());
   const onUsage = isPathWithin(pathname, p.usage());
   const onSettings = isPathWithin(pathname, p.settings());
@@ -2166,7 +2166,7 @@ function V1CollapsedRailContent({
   const onAutomation = isPathWithin(pathname, p.autopilots());
   const onChat = isPathWithin(pathname, p.chat());
   const onDirectory = isPathWithin(pathname, p.agents()) || isPathWithin(pathname, p.squads());
-  const chatUnread = useChatUnreadCount(memberWsId, onChat);
+  const chatUnread = useChatUnreadCount(memberWsId, onChat && searchParams.get("view") !== "issues");
 
   const isBuiltinActive = (key: BuiltinViewKey) => {
     if (effectiveActivePinnedRoute) return false;

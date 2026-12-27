@@ -12,6 +12,9 @@ import { useRequiredWorkspaceSlug, useWorkspacePaths } from "@multica/core/paths
 import { getCurrentSlug } from "@multica/core/platform";
 import { useChatStore } from "@multica/core/chat";
 import type { Agent, ChatSession } from "@multica/core/types";
+import { SegmentedToggle } from "../common/segmented-toggle";
+import { IssueDetail } from "../issues/components/issue-detail";
+import { IssueChatList } from "./components/issue-chat-list";
 import { ActorAvatar } from "../common/actor-avatar";
 import { CollectionPageState } from "../layout/collection-page";
 import { CollapsedNavTrigger, PageHeader } from "../layout/page-header";
@@ -58,7 +61,12 @@ export function ChatPage() {
   // to another route, this instance must stop reconciling shared chat state.
   // Also check the live workspace mirror in each effect: the incoming layout
   // can rehydrate the store before this page observes the destination URL.
-  const isCurrentChatRoute = pathname === wsPaths.chat();
+  // The two conversations have different audiences. While reading an issue,
+  // leave private chat selection, read receipts and URL reconciliation idle.
+  const issueMode = pathname === wsPaths.chat() && searchParams.get("view") === "issues";
+  const [selection, setSelection] = useState<{ workspace: string; id: string } | null>(null);
+  const issueId = selection?.workspace === workspaceSlug ? selection.id : null;
+  const isCurrentChatRoute = !issueMode && pathname === wsPaths.chat();
   const isCompact = useIsCompact();
 
   const isSurfaceActive = isCurrentChatRoute && getCurrentSlug() === workspaceSlug;
@@ -200,7 +208,7 @@ export function ChatPage() {
   useEffect(() => {
     commandBarHandlersRef.current = { handleArchive, changeProjectContext };
   });
-  const commandBarSession = c.currentSession ?? null;
+  const commandBarSession = issueMode ? null : c.currentSession ?? null;
   useRegisterCommandBarContext(
     useMemo(
       () =>
@@ -261,11 +269,37 @@ export function ChatPage() {
 
   const listHeader = (
     <PanelHeader as="h1" title={t(($) => $.page.title)} leading={<CollapsedNavTrigger />}>
-      {newChatButton}
+      {!issueMode && newChatButton}
     </PanelHeader>
   );
 
-  const listBody = (
+  const modeSwitch = (
+    <div className="shrink-0 px-2 py-1">
+      <SegmentedToggle
+        value={issueMode ? "issues" : "mine"}
+        options={[
+          ["mine", t(($) => $.page.my_chats)],
+          ["issues", t(($) => $.page.my_tasks)],
+        ]}
+        onChange={(mode) => {
+          if (mode === "issues") {
+            replace(`${wsPaths.chat()}?view=issues`);
+          } else {
+            replace(c.activeSessionId ? wsPaths.chatSession(c.activeSessionId) : wsPaths.chat());
+          }
+        }}
+      />
+    </div>
+  );
+
+  const listBody = issueMode ? (
+    <IssueChatList
+      key={c.wsId}
+      wsId={c.wsId}
+      selectedId={issueId}
+      onSelect={(id) => setSelection({ workspace: workspaceSlug, id })}
+    />
+  ) : (
     <div className="min-h-0 flex-1 px-2 py-1">
       <ChatThreadList
         sessions={c.sessions}
@@ -279,8 +313,9 @@ export function ChatPage() {
     </div>
   );
 
-  const compactConversation = isCompact && (!!c.activeSessionId || composingNew);
-  const noAgentPage = c.noAgent && c.sessions.length === 0;
+  const hasPrivateTarget = !issueMode && (!!c.activeSessionId || composingNew);
+  const compactConversation = isCompact && hasPrivateTarget;
+  const noAgentPage = !issueMode && c.noAgent && c.sessions.length === 0;
   const noAgentState = (
     <CollectionPageState
       icon={Bot}
@@ -431,8 +466,30 @@ export function ChatPage() {
     </IssuePeekHost>
   );
 
+  const issueThread = issueMode && issueId ? (
+    <IssueDetail
+      key={issueId}
+      issueId={issueId}
+      variant="peek"
+      readsInbox={false}
+      onDelete={() => setSelection(null)}
+      leadingAction={
+        isCompact ? (
+          <IconButton
+            label={t(($) => $.page.my_tasks)}
+            variant="ghost"
+            onClick={() => setSelection(null)}
+          >
+            <ArrowLeft className="size-4" />
+          </IconButton>
+        ) : v1Enabled ? v1HistoryToggle : effectiveListCollapsed ? <CollapsedNavTrigger /> : undefined
+      }
+    />
+  ) : null;
+
   // -- Compact: list / conversation toggle -----------------------------------
   if (isCompact) {
+    if (issueThread) return issueThread;
     if (compactConversation) {
       return (
         <div className="flex flex-1 flex-col min-h-0">
@@ -456,6 +513,7 @@ export function ChatPage() {
     return (
       <div className="flex flex-1 flex-col min-h-0">
         {listHeader}
+        {modeSwitch}
         {noAgentPage ? (
           noAgentState
         ) : (
@@ -466,10 +524,10 @@ export function ChatPage() {
   }
 
   // -- Desktop: list column + conversation -----------------------------------
-  const hasTarget = !!c.activeSessionId || composingNew;
+  const activeThread = issueMode ? issueThread : hasPrivateTarget ? conversationWithPeek : null;
   const conversationStage = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      {effectiveListCollapsed && !c.currentSession ? (
+      {effectiveListCollapsed && (issueMode ? !issueId : !c.currentSession) ? (
         <PageHeader
           leading={
             v1Enabled ? (
@@ -480,7 +538,7 @@ export function ChatPage() {
             ) : undefined
           }
         >
-          {v1Enabled && c.activeAgent ? (
+          {!issueMode && v1Enabled && c.activeAgent ? (
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <ActorAvatar
                 actorType="agent"
@@ -496,11 +554,11 @@ export function ChatPage() {
           ) : (
             <div className="flex-1" />
           )}
-          {newChatButton}
+          {!issueMode && newChatButton}
         </PageHeader>
       ) : null}
-      {hasTarget ? (
-        conversationWithPeek
+      {activeThread ? (
+        activeThread
       ) : noAgentPage ? (
         noAgentState
       ) : (
@@ -511,7 +569,9 @@ export function ChatPage() {
           )}
         >
           <MessageSquare className="h-10 w-10 text-faint-foreground" />
-          <p className="text-body">{t(($) => $.page.select_prompt)}</p>
+          <p className="text-body">
+            {issueMode ? t(($) => $.page.select_issue) : t(($) => $.page.select_prompt)}
+          </p>
         </div>
       )}
     </div>
@@ -525,6 +585,7 @@ export function ChatPage() {
         onToggle={v1Enabled ? () => setV1HistoryOpen((open) => !open) : undefined}
       >
         {listHeader}
+        {modeSwitch}
         <div className="flex min-h-0 flex-1 flex-col">{listBody}</div>
       </ListColumn>
       {v1Enabled && !effectiveListCollapsed ? (

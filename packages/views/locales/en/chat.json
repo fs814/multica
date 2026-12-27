@@ -1,5 +1,8 @@
 {
   "page": {
+    "my_chats": "My chats",
+    "my_tasks": "My tasks",
+    "select_issue": "Choose an issue to read or add comments.",
     "title": "Chat",
     "no_agent_title": "No agent to chat with yet",
     "no_agent_description": "Create an agent, then talk through a request here and let it turn the request into issues.",

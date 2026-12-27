@@ -16,6 +16,13 @@ it("accepts public repository and tree URLs without credentials, arbitrary hosts
   }
 });
 
+it("requests the upstream default branch for detected subfolders", async () => {
+  const request = vi.fn().mockResolvedValue(Response.json([]));
+  vi.stubGlobal("fetch", request);
+  await readGitFolder("https://github.com/org/repo/tree/HEAD/docs", []);
+  expect(String(request.mock.calls[0]![0])).toBe("https://api.github.com/repos/org/repo/contents/docs");
+});
+
 it.each(["github.com", "gitee.com"])("reads nested public docs on %s and preserves the branch", async host => {
   const request = vi.fn().mockResolvedValueOnce(Response.json([
     { type: "dir", name: "Guide" }, { type: "file", name: "intro.md" },

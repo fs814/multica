@@ -7,5 +7,5 @@ export function DocHistoryRoute() {
   return <DocHistoryPage docId={useParams().id ?? ""} />;
 }
 export function DocFolderRoute() {
-  return <DocsHomePage folderId={useParams().id ?? ""} />;
+  return <DocsHomePage folderId={useParams().id ?? ""} folderBridge={window.desktopAPI?.docFolders} />;
 }

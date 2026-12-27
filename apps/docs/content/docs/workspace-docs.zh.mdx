@@ -11,9 +11,22 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ## 阅读关联文件夹
 
-在知识库首页打开**关联文件夹**，粘贴 GitHub 或 Gitee 公开仓库或文件夹的 HTTPS 网址，例如 `https://github.com/owner/project/tree/main/docs`。在桌面端，点**浏览**或输入对应的本地文件夹路径，再点**关联文件夹**。
+在知识库侧栏或 **+** 菜单中选择**添加本地 / Git 文件夹**。点**浏览**，选择从 GitHub 或 Gitee 克隆的仓库或其中的子目录。桌面端会立即关联，优先使用名为 `upstream` 的远程仓库。每台设备只需选择一次本地目录。再次选择同一仓库的相同目录时，只会更新当前设备上的本地路径。
+
+如需指定其他地址，请先粘贴 GitHub 或 Gitee 的公开文件夹网址，再浏览本地目录并点**关联文件夹**。网页版请选择**添加 Git 文件夹**并粘贴网址。
 
 只要本地文件夹存在，桌面端就会读取它，即使它是空的。找不到本地文件夹时才读取 Git 文件夹。点**刷新**可重新检查。网页版直接读取公开 Git 文件夹。关联仅保存在本设备的当前工作区。支持只读查看不超过 1 MiB 的文本和 Markdown 文件。**取消关联**会保留原文件。
+
+在这台设备上运行的工作区智能体可以按需搜索和阅读关联文档。你可以说“请在关联文档里查找部署步骤，注明仓库和文件路径”。智能体可能会在回复中引用读取的内容。请在每台运行智能体的设备上分别关联文件夹。点**取消关联**后，智能体就无法再通过此链接读取文档。
+
+## 整理我的文档
+
+在桌面端将 `~/sourcecode/Settings/markdown` 关联到当前工作区。**我的文档**显示这个本地知识库，并记住选中的智能体。点**打开**查看 `README.md`。浏览其他目录不会改变归档位置。
+
+- 点**整理文档**，智能体会根据文件路径生成 `Topics.md`，跳过自动生成的索引页和 `passwd` 目录。索引最多处理 2,000 份文档、2,000 个目录或 220,000 个条目字符，超出时会提示。
+- 输入网站地址或相对于关联目录的文件路径，也可以点**添加本地文件**，选择不超过 1 MiB 的文本或 Markdown 文件。桌面端还支持绝对路径和以 `~/` 开头的路径。读取关联目录外的文件前会请求许可。按回车或点**整理到我的文档**，将文本或网址发给新对话中的智能体，保存带出处的笔记。
+
+笔记直接保存到 `.multica-docs.json` 定义的本地主题目录，待分类的笔记放入 `inbox/`。智能体接收前 32,000 个字符或网站地址。本地文件笔记保留原文，网页笔记附原始网址。生成的笔记不能超过 1 MiB。保存后自动更新 `README.md` 和 `catalog/`，点保存路径即可打开笔记。桌面端不会自动提交或推送这些文件。
 
 ## 创建和整理文档
 
@@ -82,6 +95,9 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ```bash
 multica doc search "onboarding"
+multica doc linked list
+multica doc linked search <folder-id> "onboarding"
+multica doc linked read <folder-id> <path>
 multica doc get <doc-id> --output content
 multica doc edit <doc-id> --old "Owner: TBD" --new "Owner: Dana"
 multica doc update <doc-id> --base-revision <revision> --content-file ./doc.md

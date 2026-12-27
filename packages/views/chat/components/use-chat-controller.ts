@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { directChats } from "../lib/direct-chats";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useAuthStore } from "@multica/core/auth";
 import { getCurrentWsId } from "@multica/core/platform";
@@ -138,6 +139,7 @@ export function hasInFlightPendingTask(
  * it on close) and composed with `useChatSessionMessages` by `useChatController`.
  */
 export function useChatWorkspaceController(opts?: {
+  directOnly?: boolean;
   isActive?: boolean;
 }) {
   const isActive = opts?.isActive ?? true;
@@ -160,9 +162,14 @@ export function useChatWorkspaceController(opts?: {
   const { data: members = [], isSuccess: membersLoaded } = useQuery(
     memberListOptions(wsId),
   );
-  const { data: sessions = [], isSuccess: sessionsLoaded } = useQuery(
-    chatSessionsOptions(wsId),
+  const { data: allSessions, isSuccess: listLoaded } = useQuery(chatSessionsOptions(wsId));
+  // Filter the observer, never the shared cache used by the floating chat.
+  const directOnly = opts?.directOnly ?? false;
+  const sessions = useMemo(
+    () => directOnly ? directChats(allSessions ?? [], user?.id) : allSessions ?? [],
+    [allSessions, directOnly, user?.id],
   );
+  const sessionsLoaded = listLoaded && (!directOnly || !!user?.id);
   const { data: projects = [], isSuccess: projectsLoaded } = useQuery(
     projectListOptions(wsId),
   );
@@ -631,7 +638,7 @@ export function useChatController(opts?: {
   isActive?: boolean;
 }) {
   const isActive = opts?.isActive ?? true;
-  const workspace = useChatWorkspaceController({ isActive });
+  const workspace = useChatWorkspaceController({ isActive, directOnly: isActive });
   const sessionMessages = useChatSessionMessages({
     sessionId: workspace.activeSessionId,
     enabled: isActive,

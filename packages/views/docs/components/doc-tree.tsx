@@ -49,6 +49,7 @@ import {
 } from "@multica/ui/icons";
 import { Button } from "@multica/ui/components/ui/button";
 import { IconButton } from "@multica/ui/components/common/icon-button";
+import { isDesktopApp } from "@multica/ui/hooks/use-mobile";
 import { copyText } from "@multica/ui/lib/clipboard";
 import { cn } from "@multica/ui/lib/utils";
 import { TruncatedTooltip } from "@multica/ui/components/common/truncated-tooltip";
@@ -616,6 +617,7 @@ export function DocTree({ leading }: { leading?: ReactNode } = {}) {
   const expandedFolderIds = useDocSidebarStore((s) => s.expandedFolderIds);
   const sort = useDocSidebarStore((s) => s.sort);
   const showCount = useDocSidebarStore((s) => s.showCount);
+  const docsSource = useDocSidebarStore((s) => s.docsSource);
   const workspaceCollapsed = useDocSidebarStore((s) => s.workspaceCollapsed);
   const privateCollapsed = useDocSidebarStore((s) => s.privateCollapsed);
   const setFolderExpanded = useDocSidebarStore((s) => s.setFolderExpanded);
@@ -1306,6 +1308,9 @@ export function DocTree({ leading }: { leading?: ReactNode } = {}) {
     );
   };
 
+  const linkFolder = () => push(p.docs() + "?linked=add");
+  const linkLabel = isDesktopApp() ? t($ => $.linked.local_git) : t($ => $.linked.git_only);
+
   const sectionAddMenu = (scope: DocVisibility, sectionLabel: string) => (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -1332,6 +1337,11 @@ export function DocTree({ leading }: { leading?: ReactNode } = {}) {
           <FolderPlus />
           {t(($) => $.actions.new_folder)}
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={linkFolder}>
+          <FolderInput />
+          {linkLabel}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1354,6 +1364,15 @@ export function DocTree({ leading }: { leading?: ReactNode } = {}) {
           expandedCount={expandedExistingCount}
         />
       </PanelHeader>
+      <div className="shrink-0 px-3 pt-3">
+        <Button className="w-full" size="sm" variant="outline" onClick={linkFolder}>
+          <FolderInput />{linkLabel}
+        </Button>
+        {docsSource && <Button className="mt-1 w-full justify-start" variant="ghost" size="sm"
+          title={docsSource.git} onClick={() => push(p.docs() + "?linked=" + encodeURIComponent(docsSource.id))}>
+          <FolderInput /><span className="truncate">{t($ => $.organizer.mine)} · {docsSource.git.replace(/^https?:\/\/[^/]+\//, "").replace("/tree/HEAD/", "/")}</span>
+        </Button>}
+      </div>
       <PanelBody>
         <DndContext
           sensors={sensors}

@@ -9,6 +9,8 @@ import enLayout from "../../locales/en/layout.json";
 
 const apiMock = vi.hoisted(() => ({ listDocTree: vi.fn(), createDoc: vi.fn() }));
 const push = vi.hoisted(() => vi.fn());
+const searchParams = vi.hoisted(() => new URLSearchParams());
+vi.mock("./docs-organizer", () => ({ DocsOrganizer: () => null }));
 vi.mock("@multica/core/api", () => ({ api: apiMock }));
 vi.mock("@multica/core/hooks", async (original) => ({
   ...await original<object>(), useWorkspaceId: () => "ws",
@@ -19,7 +21,7 @@ vi.mock("@multica/core/paths", async (original) => ({
   }),
 }));
 vi.mock("../../navigation", () => ({
-  useNavigation: () => ({ pathname: "/docs", push }),
+  useNavigation: () => ({ pathname: "/docs", push, searchParams }),
   AppLink: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 vi.mock("./use-prefetch-doc", () => ({ usePrefetchDoc: () => () => ({}), useWarmDocPage: () => undefined }));
@@ -32,7 +34,7 @@ let qc: QueryClient;
 beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
 });
-afterEach(() => { cleanup(); qc.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); qc.clear(); vi.clearAllMocks(); searchParams.delete("linked"); });
 
 function mount(folderId?: string) {
   render(
@@ -43,6 +45,33 @@ function mount(folderId?: string) {
     </QueryClientProvider>,
   );
 }
+
+it("opens the desktop pairing form from a nested Docs page even with existing links", async () => {
+  const saved = { id: crypto.randomUUID(), local: "/tmp/books", git: "https://github.com/org/books" };
+  const bridge = {
+    list: vi.fn().mockResolvedValue([saved]), add: vi.fn(), read: vi.fn(), remove: vi.fn(),
+    pick: vi.fn().mockResolvedValue("/tmp/new-docs"),
+  };
+  qc.setQueryData(docKeys.tree("ws"), { folders: [{ id: "folder", title: "Guides", parentId: null }], docs: [] });
+  function page(folderId?: string) {
+    return <QueryClientProvider client={qc}>
+      <I18nProvider locale="en" resources={{ en: { docs: enDocs, layout: enLayout } }}>
+        <DocsHomePage folderId={folderId} folderBridge={bridge} />
+      </I18nProvider>
+    </QueryClientProvider>;
+  }
+  const view = render(page("folder"));
+  fireEvent.click(screen.getByRole("button", { name: enDocs.linked.local_git }));
+  expect(push).toHaveBeenCalledWith("/docs?linked=add");
+  searchParams.set("linked", "add");
+  view.rerender(page());
+  expect(await screen.findByText(saved.local)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: enDocs.linked.browse }));
+  await waitFor(() => expect(screen.getByLabelText(enDocs.linked.local)).toHaveValue("/tmp/new-docs"));
+  expect(await screen.findByText(enDocs.linked.manual)).toBeVisible();
+  expect(screen.getByLabelText(enDocs.linked.remote)).toBeVisible();
+  expect(screen.getByRole("button", { name: enDocs.linked.add })).toBeDisabled();
+});
 
 it("introduces Docs on an empty workspace and creates the first doc", async () => {
   qc.setQueryData(docKeys.tree("ws"), { folders: [], docs: [] });

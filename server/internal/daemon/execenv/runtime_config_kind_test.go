@@ -89,6 +89,7 @@ func TestBuildMetaSkillContentDocsFollowFlag(t *testing.T) {
 			"`multica doc list|search|get|edit|update|move|history|restore|comment|folder`",
 			"mention://doc/<doc-id>",
 			"Workspace Docs are the shared knowledge base (SSOT)",
+			"multica doc linked list", "multica doc linked search", "multica doc linked read",
 			"Only run `multica doc create` or `multica doc folder create` when the user or task instructions (issue, comment, or autopilot prompt) explicitly ask for one",
 			"Creating a doc or folder (`doc create`, `doc folder create`): follow the Workspace Docs rule under `## Output`.",
 		} {

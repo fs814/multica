@@ -11,9 +11,26 @@ export type DocEntry = { name: string; directory: boolean };
 export type FolderPage = { source: "local" | "github.com" | "gitee.com" } &
   ({ entries: DocEntry[] } | { text: string });
 
+export type KnowledgeBase = { folder: LinkedDocFolder; topics: string[] };
+const knowledgeKey = z.string().regex(/^[a-zA-Z0-9_-]+$/);
+export const knowledgeLayoutSchema = z.array(z.object({
+  id: knowledgeKey, title: z.string().min(1).max(120), folders: z.array(knowledgeKey),
+})).min(1);
+export const knowledgeEntrySchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  section: knowledgeKey.nullable(),
+  content: z.string().min(1).refine(s => !s.includes("\0")),
+});
+export type KnowledgeEntry = z.infer<typeof knowledgeEntrySchema>;
+
 export interface DocFolderBridge {
+  knowledgeBase?(workspace: string): Promise<KnowledgeBase | null>;
+  saveMarkdown?(workspace: string, id: string, entry: KnowledgeEntry): Promise<string>;
+  /** Desktop resolves a typed file path after checking the workspace's folder grants. */
+  readLocalFile?(workspace: string, path: string): Promise<{ name: string; text: string } | null>;
   pick(): Promise<string | null>;
   list(workspace: string): Promise<LinkedDocFolder[]>;
+  /** On Desktop an empty git string requests automatic detection for an approved checkout. */
   add(workspace: string, local: string, git: string): Promise<LinkedDocFolder | null>;
   remove(workspace: string, id: string): Promise<void>;
   read(workspace: string, id: string, parts: string[]): Promise<FolderPage>;
@@ -60,7 +77,8 @@ export async function readGitFolder(git: string, parts: string[], signal?: Abort
   const path = [owner, repo, "contents", ...folder, ...parts].map(encodeURIComponent).join("/");
   const url = new URL(api + "/repos/" + path);
   if (!folder.length && !parts.length && host === "gitee.com") url.pathname += "/";
-  if (ref) url.searchParams.set("ref", ref);
+  // HEAD follows the upstream default even when local checkouts use different branches.
+  if (ref && ref !== "HEAD") url.searchParams.set("ref", ref);
   const response = await fetch(url, {
     credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
     headers: typeof window === "undefined" ? { "User-Agent": "Multica-Docs" } : undefined,

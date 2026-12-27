@@ -441,6 +441,23 @@ function renderTree() {
   );
 }
 
+it("opens the local and Git folder form from the sidebar and both section menus with a doc open", async () => {
+  vi.stubGlobal("desktopAPI", { docFolders: {} });
+  try {
+    renderTree();
+    fireEvent.click(screen.getByRole("button", { name: enDocs.linked.local_git }));
+    expect(navMock.push).toHaveBeenCalledWith("/docs?linked=add");
+    for (const name of ["New in Workspace", "New in Only me"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: enDocs.linked.local_git }));
+    }
+    expect(navMock.push).toHaveBeenCalledTimes(3);
+    expect(navMock.push).toHaveBeenLastCalledWith("/docs?linked=add");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("renders the shared panel title, defaults folders collapsed, and lights the open doc", () => {
   renderTree();
 

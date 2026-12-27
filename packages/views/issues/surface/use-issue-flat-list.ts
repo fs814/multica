@@ -59,12 +59,13 @@ export function useIssueFlatList({
   query: IssueTableQuerySpec;
   /** Uncollapsed visible status set shared with grouped List. Empty means every
    *  status is hidden/filtered out, so no rows request is sent. Also drops live
-   *  optimistic status patches outside this set before the head refetch settles. */
-  allowedStatuses: readonly IssueStatus[];
+   *  optimistic status patches outside this set before the head refetch settles.
+   *  Pass null for a surface with no status filters, including custom statuses. */
+  allowedStatuses: readonly IssueStatus[] | null;
   enabled: boolean;
 }): IssueFlatListBranches {
   const queryClient = useQueryClient();
-  const fetchEnabled = enabled && allowedStatuses.length > 0;
+  const fetchEnabled = enabled && (allowedStatuses === null || allowedStatuses.length > 0);
   const identity = useMemo(
     () => hashKey([wsId, query, FLAT_GROUP.kind]),
     [query, wsId],
@@ -136,7 +137,7 @@ export function useIssueFlatList({
   }, [fetchEnabled, headResult]);
 
   const allowedSet = useMemo(
-    () => new Set<string>(allowedStatuses),
+    () => allowedStatuses === null ? null : new Set<string>(allowedStatuses),
     [allowedStatuses],
   );
 
@@ -179,7 +180,7 @@ export function useIssueFlatList({
       const page = result.data;
       if (page) {
         for (const row of page.rows) {
-          if (!allowedSet.has(row.issue.status)) {
+          if (allowedSet && !allowedSet.has(row.issue.status)) {
             droppedOptimistic += 1;
             continue;
           }

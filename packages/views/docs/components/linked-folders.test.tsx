@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -10,20 +11,59 @@ import { LinkedFolders } from "./linked-folders";
 
 function mount(bridge?: DocFolderBridge) {
   const client = new QueryClient();
+  function TestFolders() {
+    const [view, navigate] = useState("add");
+    return <LinkedFolders workspace="ws" bridge={bridge} view={view} navigate={navigate} />;
+  }
   return render(<QueryClientProvider client={client}>
     <I18nProvider locale="en" resources={{ en: { docs } }}>
-      <LinkedFolders workspace="ws" bridge={bridge} />
+      <TestFolders />
     </I18nProvider>
   </QueryClientProvider>);
 }
 
 afterEach(() => { setCurrentWorkspace(null, null); vi.unstubAllGlobals(); });
 
+it("links immediately on Browse and reuses the saved upstream when the local checkout changes", async () => {
+  const old = { id: crypto.randomUUID(), local: "/old/manual", git: "https://github.com/org/manual" };
+  const updated = { ...old, local: "/current/clone" };
+  const bridge = {
+    list: vi.fn().mockResolvedValueOnce([old]).mockResolvedValue([updated]),
+    pick: vi.fn().mockResolvedValue(updated.local), add: vi.fn().mockResolvedValue(updated),
+    remove: vi.fn(), read: vi.fn().mockResolvedValue({ source: "local", entries: [] }),
+  };
+  mount(bridge);
+  await screen.findByText(old.local);
+  fireEvent.click(screen.getByRole("button", { name: docs.linked.browse }));
+  expect(await screen.findByText(docs.linked.empty)).toBeVisible();
+  expect(bridge.add).toHaveBeenCalledWith("ws", updated.local, "");
+  expect(screen.getByTitle(updated.local)).toBeVisible();
+  expect(screen.getByText(updated.git)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: docs.linked.title }));
+  expect(screen.queryByText(old.local)).toBeNull();
+  expect(screen.getAllByText(updated.git)).toHaveLength(1);
+});
+
+it("preserves a manual upstream entered before browsing", async () => {
+  const bridge = {
+    list: vi.fn().mockResolvedValue([]), pick: vi.fn().mockResolvedValue("/tmp/clone"),
+    add: vi.fn(), remove: vi.fn(), read: vi.fn(),
+  };
+  mount(bridge);
+  const url = "https://gitee.com/team/manual";
+  fireEvent.change(screen.getByLabelText(docs.linked.remote), { target: { value: url } });
+  fireEvent.click(screen.getByRole("button", { name: docs.linked.browse }));
+  await waitFor(() => expect(screen.getByLabelText(docs.linked.local)).toHaveValue("/tmp/clone"));
+  expect(bridge.add).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: docs.linked.add }));
+  await waitFor(() => expect(bridge.add).toHaveBeenCalledWith("ws", "/tmp/clone", url));
+});
+
 it("pairs a directory, browses Markdown and rechecks the source on refresh", async () => {
   const folder = { id: crypto.randomUUID(), local: "/tmp/books", git: "https://gitee.com/org/books/tree/main/docs" };
   const bridge = {
     list: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([folder]),
-    add: vi.fn().mockResolvedValue(folder), pick: vi.fn().mockResolvedValue(folder.local), remove: vi.fn(),
+    add: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(folder), pick: vi.fn().mockResolvedValue(folder.local), remove: vi.fn(),
     read: vi.fn().mockResolvedValueOnce({ source: "local", entries: [{ name: "Guide", directory: true }] })
       .mockResolvedValueOnce({ source: "local", entries: [{ name: "hello.md", directory: false }] })
       .mockResolvedValueOnce({ source: "local", text: "# My Guide\n![external](https://example.org/img)" })
@@ -33,6 +73,7 @@ it("pairs a directory, browses Markdown and rechecks the source on refresh", asy
   mount(bridge);
   fireEvent.click(await screen.findByRole("button", { name: docs.linked.browse }));
   await waitFor(() => expect(screen.getByLabelText(docs.linked.local)).toHaveValue(folder.local));
+  expect(await screen.findByText(docs.linked.manual)).toBeVisible();
   fireEvent.change(screen.getByLabelText(docs.linked.remote), { target: { value: folder.git } });
   fireEvent.click(screen.getByRole("button", { name: docs.linked.add }));
   fireEvent.click(await screen.findByRole("button", { name: "Guide" }));

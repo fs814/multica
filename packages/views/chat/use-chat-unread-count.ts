@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@multica/core/auth";
+import { directChats } from "./lib/direct-chats";
 import { useChatStore } from "@multica/core/chat";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
 import { countUnreadChatMessages } from "@multica/core/chat/unread";
@@ -21,11 +23,12 @@ export function useChatUnreadCount(wsId: string | undefined, chatVisible: boolea
     ...chatSessionsOptions(wsId ?? ""),
     enabled: !!wsId,
   });
+  const userId = useAuthStore((state) => state.user?.id);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const appForeground = useAppForeground();
   const viewedSessionId = appForeground && chatVisible ? activeSessionId : null;
   return useMemo(
-    () => countUnreadChatMessages(sessions, viewedSessionId),
-    [sessions, viewedSessionId],
+    () => countUnreadChatMessages(directChats(sessions ?? [], userId), viewedSessionId),
+    [sessions, userId, viewedSessionId],
   );
 }

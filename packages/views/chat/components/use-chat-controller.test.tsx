@@ -814,6 +814,24 @@ describe("useChatController.advanceSelectionAfterArchive", () => {
     h.archivedMutate.mockClear();
   });
 
+  it("shows only my direct sessions and skips hidden conversations when archiving", () => {
+    const channel = { channel_type: "slack", installation_id: "install", route_revision: 1 };
+    const archived = makeSession({ id: "archived", agent_id: "agent-a", status: "archived" });
+    const withContext = { ...sC, project_id: "project" };
+    const result = setup("sA", [
+      sA,
+      { ...sB, channel_source: channel },
+      { ...sB, id: "old-route", channel_source: channel, is_current_channel_route: false },
+      { ...sB, id: "main", is_project_main: true },
+      { ...sB, id: "other", creator_id: "user-2" },
+      withContext,
+      archived,
+    ], [agentA, agentB]);
+    expect(result.current.sessions).toEqual([sA, withContext, archived]);
+    act(() => { result.current.advanceSelectionAfterArchive(sA); });
+    expect(h.store.setActiveSession).toHaveBeenCalledWith("sC");
+  });
+
   it("advances to the next chat and syncs the selected agent across agents", () => {
     const result = setup("sA", [sA, sB, sC], [agentA, agentB]);
     let outcome;
