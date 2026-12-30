@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { app, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { ZoteroFeeds } from "./zotero-feeds";
 import { openInZathura } from "./zathura";
 import { sharedKeyFile, ZoteroLibrary } from "./zotero-library";
 
@@ -19,6 +20,7 @@ function wechat3Root(): string | undefined {
 
 export function setupLocalZotero(windowGetter: () => BrowserWindow | null): void {
   const home = homedir();
+  const feeds = new ZoteroFeeds(process.env.ZOTERO_DATA_DIR || join(home, "Zotero"));
   const library = new ZoteroLibrary({
     platform: process.platform,
     home,
@@ -38,6 +40,14 @@ export function setupLocalZotero(windowGetter: () => BrowserWindow | null): void
     return value;
   };
   ipcMain.handle("local-zotero:list", (event) => { requireMainRenderer(event); return library.list(); });
+  ipcMain.handle("local-zotero:feeds", event => {
+    requireMainRenderer(event);
+    return feeds.list();
+  });
+  ipcMain.handle("local-zotero:article", (event, id: unknown) => {
+    requireMainRenderer(event);
+    return feeds.article(text(id, "feed article"));
+  });
   ipcMain.handle("local-zotero:attachments", (event) => {
     requireMainRenderer(event);
     return library.client.attachments();

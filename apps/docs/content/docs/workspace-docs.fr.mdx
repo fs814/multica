@@ -25,6 +25,7 @@ Sur Desktop, liez `~/sourcecode/Settings/markdown` à cet espace. **Mes document
 
 - **Organiser les documents** utilise les chemins pour créer `Topics.md` avec l’agent. Les index générés et `passwd` sont ignorés. La limite est de 2 000 documents, 2 000 dossiers ou 220 000 caractères pour les entrées.
 - Saisissez une URL ou un chemin relatif au dossier lié, ou cliquez sur **Ajouter un fichier local** pour choisir un fichier texte ou Markdown de 1 Mio maximum. Desktop accepte aussi les chemins absolus ou commençant par `~/` et demande votre accord avant de lire un fichier hors des dossiers liés. Appuyez sur Entrée ou cliquez sur **Ajouter aux documents** pour envoyer le texte ou l’URL à l’agent dans une nouvelle conversation et enregistrer une note avec sa source.
+- Si le site exige une connexion ou une vérification humaine, ouvrez-le dans votre navigateur et collez le texte sous l’URL. L’agent utilise les 32 000 premiers caractères sans consulter la page. La note conserve le lien d’origine.
 
 Desktop classe les notes dans les dossiers définis par `.multica-docs.json` ou dans `inbox/` en cas de doute. L’agent reçoit les 32 000 premiers caractères ou l’URL. La note conserve le texte du fichier local ou l’URL de la page. Elle est limitée à 1 Mio. Desktop actualise `README.md` et `catalog/` sans commit ni push. Cliquez sur le chemin pour ouvrir la note.
 

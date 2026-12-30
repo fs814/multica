@@ -1,6 +1,7 @@
 package util
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -61,6 +62,11 @@ func UnescapeBackslashEscapes(s string) string {
 // (GH #8845, #9014). A `\\` pair is kept as written and never starts a `\n`.
 func DecodeEscapedAgentOutput(s string) string {
 	if strings.ContainsAny(s, "\n\r") || !hasEscapedParagraphBreak(s) {
+		return s
+	}
+	// In structured replies, escaped newlines belong to JSON strings. Decoding
+	// them here would insert invalid control characters before the client parses them.
+	if json.Valid([]byte(s)) {
 		return s
 	}
 	var b strings.Builder

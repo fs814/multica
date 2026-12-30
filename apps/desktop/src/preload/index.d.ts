@@ -57,6 +57,11 @@ import type {
 
 interface DesktopAPI {
   tools: import("@multica/core/tools").LocalToolsBridge;
+  openMiniflux: () => Promise<void>;
+  openZoteroWebDav: () => Promise<void>;
+  githubRepos: import("@multica/core/tools").GithubBridge;
+  serverLinks: () => Promise<import("@multica/core/tools").ServerLink[]>;
+  servers?: import("@multica/core/tools").LocalToolsBridge;
   docFolders: import("@multica/core/docs/linked-folders").DocFolderBridge;
   zotero: import("@multica/core/zotero").LocalZoteroBridge;
   apps: import("@multica/core/apps").LocalAppsBridge;

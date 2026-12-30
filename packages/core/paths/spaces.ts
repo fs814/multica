@@ -14,6 +14,8 @@ export type AppSpaceId =
   | "autopilots"
   | "clis"
   | "tools"
+  | "servers"
+  | "github"
   | "web"
   | "zotero"
   | "localApps"
@@ -32,6 +34,8 @@ export const RAIL_SPACES: readonly RailSpaceId[] = [
   "autopilots",
   "clis",
   "tools",
+  "servers",
+  "github",
   "web",
   "zotero",
   "localApps",
@@ -56,6 +60,8 @@ const SPACE_BY_SEGMENT: Record<string, AppSpaceId> = {
   usage: "team",
   clis: "clis",
   tools: "tools",
+  servers: "servers",
+  github: "github",
   web: "web",
   zotero: "zotero",
   "local-apps": "localApps",

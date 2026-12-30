@@ -45,6 +45,11 @@ var taskOutputBackslashCases = []struct {
 		want:   `Error: cannot read C:\tools\node_modules\repo`,
 	},
 	{
+		name:   "structured conflict resolution",
+		output: `{"replacements":["one\n\ntwo\n","three\n"]}`,
+		want:   `{"replacements":["one\n\ntwo\n","three\n"]}`,
+	},
+	{
 		name:   "escaped blob",
 		output: `First paragraph with $a \times b$.\n\nSecond paragraph.`,
 		want:   "First paragraph with $a \\times b$.\n\nSecond paragraph.",

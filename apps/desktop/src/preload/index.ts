@@ -196,14 +196,34 @@ function subscribeToMainRendererChannel<T>(
   };
 }
 
+function scriptBridge(channel: "local-tools" | "local-servers") {
+  return {
+    catalog: () => ipcRenderer.invoke(`${channel}:catalog`),
+    runs: () => ipcRenderer.invoke(`${channel}:runs`),
+    run: (path: string) => ipcRenderer.invoke(`${channel}:run`, path),
+    output: (id: string) => ipcRenderer.invoke(`${channel}:output`, id),
+    stop: (id: string) => ipcRenderer.invoke(`${channel}:stop`, id),
+  };
+}
+
 const desktopAPI = {
-  tools: {
-    catalog: () => ipcRenderer.invoke("local-tools:catalog"),
-    runs: () => ipcRenderer.invoke("local-tools:runs"),
-    run: (path: string) => ipcRenderer.invoke("local-tools:run", path),
-    output: (id: string) => ipcRenderer.invoke("local-tools:output", id),
-    stop: (id: string) => ipcRenderer.invoke("local-tools:stop", id),
-  },
+  tools: scriptBridge("local-tools"),
+  openMiniflux: () => ipcRenderer.invoke("local-servers:open-miniflux"),
+  openZoteroWebDav: () => ipcRenderer.invoke("local-servers:open-zotero"),
+  githubRepos: {
+    list: () => ipcRenderer.invoke("local-github:list"),
+    branches: (name, upstream) => ipcRenderer.invoke("local-github:branches", name, upstream),
+    review: (name, branch) => ipcRenderer.invoke("local-github:review", name, branch),
+    conflictInput: (name, branch, head, file) => ipcRenderer.invoke("local-github:conflict-input", name, branch, head, file),
+    applyConflict: (name, branch, head, edit) => ipcRenderer.invoke("local-github:apply-conflict", name, branch, head, edit),
+    mergeState: name => ipcRenderer.invoke("local-github:merge-state", name),
+    start: (name, action, branch, task, revision) => ipcRenderer.invoke("local-github:start", name, action, branch, task, revision),
+    runs: () => ipcRenderer.invoke("local-github:runs"),
+    output: id => ipcRenderer.invoke("local-github:output", id),
+    stop: id => ipcRenderer.invoke("local-github:stop", id),
+  } satisfies import("@multica/core/tools").GithubBridge,
+  serverLinks: () => ipcRenderer.invoke("local-servers:links"),
+  servers: process.platform === "darwin" ? scriptBridge("local-servers") : undefined,
   apps: {
     list: () => ipcRenderer.invoke("local-apps:list"),
     launch: (id: string) => ipcRenderer.invoke("local-apps:launch", id),
@@ -243,6 +263,8 @@ const desktopAPI = {
   },
   zotero: {
     list: () => ipcRenderer.invoke("local-zotero:list"),
+    feeds: () => ipcRenderer.invoke("local-zotero:feeds"),
+    article: (id: string) => ipcRenderer.invoke("local-zotero:article", id),
     attachments: () => ipcRenderer.invoke("local-zotero:attachments"),
     openPdf: (key: string) => ipcRenderer.invoke("local-zotero:open-pdf", key),
     status: () => ipcRenderer.invoke("local-zotero:status"),

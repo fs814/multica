@@ -80,9 +80,12 @@ describe("AppShellProvider", () => {
       ["/acme/settings", "settings", false],
       ["/acme/clis", "clis", false],
       ["/acme/tools", "tools", false],
+      ["/acme/servers", "servers", false],
+      ["/acme/github", "github", false],
       ["/acme/web", "web", false],
       ["/acme/zotero", "zotero", false],
-      ["/acme/apps", "apps", false],
+      ["/acme/apps", "team", true],
+      ["/acme/local-apps", "localApps", false],
       ["/acme/containers", "containers", false],
       ["/acme/attachments/a-1", null, false],
     ];

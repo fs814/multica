@@ -25,6 +25,7 @@ No Desktop, vincule `~/sourcecode/Settings/markdown` ao espaço. **Meus document
 
 - **Organizar documentos** usa os caminhos para criar `Topics.md` com o agente. Ignora páginas geradas e `passwd`. O índice inclui até 2.000 documentos, 2.000 pastas ou 220.000 caracteres de entradas.
 - Insira uma URL ou um caminho relativo à pasta vinculada ou clique em **Adicionar arquivo local** para escolher um arquivo de texto ou Markdown de até 1 MiB. O Desktop também aceita caminhos absolutos ou iniciados por `~/` e pede permissão antes de ler arquivos fora das pastas vinculadas. Pressione Enter ou clique em **Adicionar aos documentos** para enviar o texto ou a URL ao agente em uma nova conversa e salvar uma nota com a fonte.
+- Se o site exigir login ou verificação humana, abra-o no navegador e cole o texto abaixo da URL. O agente usa os primeiros 32.000 caracteres do texto sem acessar a página. A nota mantém o link original.
 
 O Desktop salva as notas nas pastas locais definidas por `.multica-docs.json` ou em `inbox/` quando não há classificação. O agente recebe os primeiros 32.000 caracteres ou a URL. A nota inclui o texto original do arquivo ou a URL do site e tem limite de 1 MiB. Ao salvar, o Desktop atualiza `README.md` e `catalog/` sem commit nem push. Clique no caminho para abrir a nota.
 

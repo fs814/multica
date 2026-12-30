@@ -21,6 +21,8 @@
     "workflow_runs": "실행",
     "clis": "CLI",
     "tools": "도구",
+    "servers": "서버",
+    "github": "GitHub",
     "workflow_instances": "워크플로 인스턴스",
     "web": "웹",
     "zotero": "Zotero",

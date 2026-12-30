@@ -89,6 +89,8 @@ const WORKSPACE_ROUTES: readonly RoutePattern[] = [
   ["runtimes", ":id", "runtime", ":runtimeId"],
   ["clis"],
   ["tools"],
+  ["servers"],
+  ["github"],
   ["web"],
   ["web", ":id"],
   ["zotero"],

@@ -122,6 +122,8 @@ function workspaceScoped(slug: string) {
     runtimes: () => `${ws}/runtimes`,
     clis: () => `${ws}/clis`,
     tools: () => `${ws}/tools`,
+    servers: () => `${ws}/servers`,
+    github: () => `${ws}/github`,
     web: () => `${ws}/web`,
     zotero: () => `${ws}/zotero`,
     localApps: () => `${ws}/local-apps`,

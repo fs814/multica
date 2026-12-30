@@ -487,6 +487,18 @@ export function AppRail({
       label: t(($) => $.nav.tools),
       fullLabel: t(($) => $.nav.tools),
     },
+    servers: {
+      href: p.servers(),
+      icon: routeIconForPath(p.servers()),
+      label: t(($) => $.nav.servers),
+      fullLabel: t(($) => $.nav.servers),
+    },
+    github: {
+      href: p.github(),
+      icon: routeIconForPath(p.github()),
+      label: t(($) => $.nav.github),
+      fullLabel: t(($) => $.nav.github),
+    },
     web: {
       href: p.web(),
       icon: routeIconForPath(p.web()),

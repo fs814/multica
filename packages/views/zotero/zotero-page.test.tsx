@@ -61,6 +61,8 @@ const file = (id: string, name: string, source: string, ext = "pdf", imported: u
 
 function makeBridge(over: Partial<LocalZoteroBridge> = {}) {
   return {
+    feeds: vi.fn().mockResolvedValue({ feeds: [], articles: [] }),
+    article: vi.fn().mockResolvedValue(""),
     attachments: vi.fn().mockResolvedValue([
       { key: "AA123456", filename: "manual.pdf", title: "Kernel guide", authors: "Ada Lee", collections: ["Work/RTOS"], pdf: true },
       { key: "BB123456", filename: "notes.docx", title: "Notes", authors: "", collections: [], pdf: false },
@@ -414,4 +416,46 @@ describe("Zotero page", () => {
     const view = mount(disabled);
     expect(await view.findByText(enZotero.status_disabled)).toBeVisible();
   });
+});
+
+it("reads and filters feeds without loading remote HTML or writing to Zotero", async () => {
+  const feeds = vi.fn().mockResolvedValue({
+    feeds: [{ id: 2, name: "Graphics" }, { id: 3, name: "Systems" }],
+    articles: [
+      { id: "2:A", feedId: 2, title: "Lights &amp; color", authors: "Ada", url: "https://example.org/light", date: "2026-01-03", unread: true },
+      { id: "3:B", feedId: 3, title: "Virtual memory", authors: "Lee", url: "javascript:alert(1)", date: "2026-01-01", unread: false },
+    ],
+  });
+  const article = vi.fn(async (id: string) => id === "2:A"
+    ? "<p>Direct &amp; indirect</p><img src='https://example.org/tracker'><script>bad()</script>" : "");
+  const bridge = makeBridge({ feeds, article });
+  mount(bridge);
+  expect(feeds).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: enZotero.feeds_mode }));
+  expect(await screen.findByText("Direct & indirect")).toBeVisible();
+  expect(article).toHaveBeenCalledWith("2:A");
+  expect(screen.getByRole("article").querySelector("img,script")).toBeNull();
+  expect(screen.getByRole("link", { name: enZotero.feed_original })).toHaveAttribute("href", "https://example.org/light");
+  fireEvent.click(screen.getByRole("button", { name: /Virtual memory/ }));
+  expect(await screen.findByText(enZotero.feed_no_text)).toBeVisible();
+  expect(screen.queryByRole("link")).toBeNull();
+  const search = screen.getByRole("searchbox", { name: enZotero.feed_search });
+  fireEvent.change(search, { target: { value: "lee systems" } });
+  expect(screen.queryByRole("button", { name: /Lights/ })).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: enZotero.feed_unread }));
+  expect(screen.getByText(enZotero.feed_no_matches)).toBeVisible();
+  fireEvent.change(search, { target: { value: "" } });
+  expect(await screen.findByRole("heading", { name: "Lights & color" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: enZotero.refresh }));
+  await waitFor(() => expect(feeds).toHaveBeenCalledTimes(2));
+  expect(bridge.authorize).not.toHaveBeenCalled();
+  expect(bridge.importFile).not.toHaveBeenCalled();
+});
+
+it("shows how to add subscriptions when the feed list is empty", async () => {
+  const bridge = makeBridge();
+  mount(bridge);
+  fireEvent.click(screen.getByRole("button", { name: enZotero.feeds_mode }));
+  expect(await screen.findByText(enZotero.feed_empty)).toBeVisible();
+  expect(bridge.article).not.toHaveBeenCalled();
 });

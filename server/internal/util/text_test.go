@@ -56,6 +56,8 @@ func TestDecodeEscapedAgentOutput(t *testing.T) {
 	}{
 		{"empty", "", ""},
 		{"plain single line", "done", "done"},
+		{"preserve structured conflict reply", `{"replacements":["first\n\nsecond\n","third\n"]}`, `{"replacements":["first\n\nsecond\n","third\n"]}`},
+		{"preserve structured list", `["one\n\ntwo"]`, `["one\n\ntwo"]`},
 		{"escaped blob is decoded", `para1\n\npara2\n- item`, "para1\n\npara2\n- item"},
 		{"escaped blob keeps tab and carriage-return commands", `$a \times b$, $\rho$\n\nnext`, "$a \\times b$, $\\rho$\n\nnext"},
 		{"escaped blob keeps escaped backslash pairs", `a \\neq b\n\nnext`, "a \\\\neq b\n\nnext"},

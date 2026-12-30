@@ -8,6 +8,7 @@ import { WorkflowTemplateDetailPage } from "./pages/workflow-template-detail-pag
 import { WorkflowRunDetailPage } from "./pages/workflow-run-detail-page";
 import { ClisPage } from "@multica/views/clis";
 import { DesktopToolsPage } from "./components/desktop-tools-page";
+import { GithubPage, ServersPage } from "@multica/views/tools";
 import { DesktopZoteroPage } from "./components/desktop-zotero-page";
 import { DesktopAppsPage } from "./components/desktop-apps-page";
 import { DesktopContainersPage } from "./components/desktop-containers-page";
@@ -213,6 +214,16 @@ export const appRoutes: RouteObject[] = [
             path: "zotero",
             element: <DesktopZoteroPage />,
             handle: { title: "Zotero" },
+          },
+          {
+            path: "github",
+            element: <GithubPage bridge={window.desktopAPI?.githubRepos} />,
+          },
+          {
+            path: "servers",
+            element: <ServersPage bridge={window.desktopAPI?.servers} loadLinks={window.desktopAPI?.serverLinks}
+              openZotero={window.desktopAPI?.openZoteroWebDav} openMiniflux={window.desktopAPI?.openMiniflux} />,
+            handle: { title: "Servers" },
           },
           {
             path: "tools",

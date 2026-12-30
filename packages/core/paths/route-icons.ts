@@ -34,6 +34,7 @@ export type RouteIconName =
   | "BarChart3"
   | "Monitor"
   | "Server"
+  | "GitBranch"
   | "Terminal"
   | "Wrench"
   | "Globe"
@@ -71,6 +72,8 @@ export type NavLabelKey =
   | "runtimes"
   | "clis"
   | "tools"
+  | "servers"
+  | "github"
   | "web"
   | "zotero"
   | "containers"
@@ -98,6 +101,8 @@ export type WorkspacePageKey =
   | "runtimes"
   | "clis"
   | "tools"
+  | "servers"
+  | "github"
   | "web"
   | "zotero"
   | "localApps"
@@ -152,6 +157,8 @@ export const WORKSPACE_PAGES: Record<WorkspacePageKey, WorkspacePage> = {
   runtimes: { segment: "runtimes", icon: "Monitor", navKey: "runtimes" },
   clis: { segment: "clis", icon: "Terminal", navKey: "clis" },
   tools: { segment: "tools", icon: "Wrench", navKey: "tools" },
+  servers: { segment: "servers", icon: "Server", navKey: "servers" },
+  github: { segment: "github", icon: "GitBranch", navKey: "github" },
   web: { segment: "web", icon: "Globe", navKey: "web" },
   zotero: { segment: "zotero", icon: "BookCheck", navKey: "zotero" },
   localApps: { segment: "local-apps", icon: "AppWindow", navKey: "apps" },

@@ -48,12 +48,45 @@ beforeEach(async () => {
 });
 afterEach(() => { setCurrentWorkspace(null, null); client.clear(); vi.clearAllMocks(); });
 
-it("remembers the eligible agent and target, saves a local index and files a website in the knowledge base", async () => {
-  const renderPanel = () => render(<QueryClientProvider client={client}>
+function renderPanel() {
+  return render(<QueryClientProvider client={client}>
     <I18nProvider locale="en" resources={{ en: { docs: en } }}>
       <DocsOrganizer workspace="ws" bridge={bridge} navigate={vi.fn()} />
     </I18nProvider>
   </QueryClientProvider>);
+}
+
+it("lets the user retry an unreadable URL with pasted text and clears it on source changes", async () => {
+  renderPanel();
+  fireEvent.click(await screen.findByText("Research"));
+  await screen.findByText(folder.local);
+  const input = screen.getByRole("textbox", { name: en.organizer.source });
+  const url = "https://example.org/blocked";
+  fireEvent.change(input, { target: { value: url } });
+  const message = { chat_session_id: "sess", role: "assistant", task_id: "task" };
+  api.listChatMessages.mockResolvedValueOnce([{ ...message, content: "null" }]);
+  fireEvent.click(screen.getByText(en.organizer.add));
+  await screen.findByText(en.organizer.pageUnavailable);
+  expect(bridge.saveMarkdown).not.toHaveBeenCalled();
+  expect(input).toHaveValue(url);
+  const text = screen.getByRole("textbox", { name: en.organizer.pageText });
+  fireEvent.change(text, { target: { value: "Old page" } });
+  fireEvent.change(input, { target: { value: url + "/new" } });
+  expect(text).toHaveValue("");
+  fireEvent.change(text, { target: { value: "Article text" } });
+  api.listChatMessages.mockResolvedValueOnce([{ ...message, content: JSON.stringify({
+    title: "Guide", topic: "Manual", folder: "docs", summary: "Summary", points: [],
+  }) }]);
+  fireEvent.click(screen.getByText(en.organizer.add));
+  await screen.findByText("docs/guide.md");
+  expect(api.sendChatMessage.mock.calls.at(-1)?.[1]).toContain("Article text");
+  expect(bridge.saveMarkdown).toHaveBeenCalledWith("ws", folder.id,
+    expect.objectContaining({ content: expect.stringContaining(url + "/new") }));
+  expect(input).toHaveValue("");
+  expect(screen.queryByRole("textbox", { name: en.organizer.pageText })).toBeNull();
+});
+
+it("remembers the eligible agent and target, saves a local index and files a website in the knowledge base", async () => {
   const reply = (value: object) => api.listChatMessages.mockResolvedValue([{
     chat_session_id: "sess", role: "assistant", task_id: "task", content: JSON.stringify(value),
   }]);

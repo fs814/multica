@@ -11,6 +11,7 @@ export const toolRunSchema = z.object({
   id: z.string(),
   path: z.string(),
   status: z.enum(["running", "succeeded", "failed", "stopped"]).catch("failed"),
+  label: z.string().optional(),
   startedAt: z.string(),
   finishedAt: z.string().nullable().default(null),
   exitCode: z.number().nullable().default(null),
@@ -21,6 +22,12 @@ export const toolRunSchema = z.object({
 export type ToolScript = z.infer<typeof toolScriptSchema>;
 export type ToolCatalog = z.infer<typeof toolCatalogSchema>;
 export type ToolRun = z.infer<typeof toolRunSchema>;
+
+export interface ServerLink {
+  name: string;
+  description: string;
+  url: string;
+}
 
 export interface LocalToolsBridge {
   catalog(): Promise<unknown>;

@@ -187,14 +187,14 @@ describe("AppRail global actions", () => {
 describe("AppRail order", () => {
   it("lists the spaces in the default order", () => {
     renderRail();
-    expect(railOrder()).toEqual(["work", "docs", "team", "chat", "autopilots", "clis", "tools", "web", "zotero", "localApps", "containers"]);
+    expect(railOrder()).toEqual(["work", "docs", "team", "chat", "autopilots", "clis", "tools", "servers", "github", "web", "zotero", "localApps", "containers"]);
   });
 
   it("follows the saved order", () => {
     const order = ["chat", "work", "docs", "team", "autopilots"] as const;
     useRailOrderStore.getState().setOrder(order);
     renderRail();
-    expect(railOrder()).toEqual([...order, "clis", "tools", "web", "zotero", "localApps", "containers"]);
+    expect(railOrder()).toEqual([...order, "clis", "tools", "servers", "github", "web", "zotero", "localApps", "containers"]);
   });
 
   // dnd-kit stops the release's click at the document without cancelling
@@ -230,6 +230,8 @@ describe("AppRail spaces", () => {
   it.each([
     ["clis", "CLI"],
     ["tools", "Tools"],
+    ["servers", "Servers"],
+    ["github", "GitHub"],
     ["web", "Web"],
     ["zotero", "Zotero"],
     ["local-apps", "Apps"],

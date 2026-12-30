@@ -69,6 +69,31 @@ it("always files a website under the chosen knowledge topic, even from another o
   expect(api.createDoc).not.toHaveBeenCalled();
 });
 
+it("distinguishes a blocked website from agent and destination failures", async () => {
+  reply.mockResolvedValueOnce("null");
+  await expect(organizeDocs({ ...request, source: url })).rejects.toMatchObject({ reason: "pageUnavailable" });
+  for (const response of [null, "invalid JSON", "{}"]) {
+    reply.mockResolvedValueOnce(response);
+    await expect(organizeDocs({ ...request, source: url })).rejects.toMatchObject({ reason: "agentFailed" });
+  }
+  expect(store.saveMarkdown).not.toHaveBeenCalled();
+  store.saveMarkdown.mockRejectedValueOnce(new Error("Read-only folder"));
+  await expect(organizeDocs({ ...request, source: url })).rejects.toMatchObject({ reason: "saveFailed" });
+});
+
+it("uses pasted text without requesting a web fetch and keeps the URL as the citation", async () => {
+  const text = "正文".repeat(16000) + "excluded";
+  const saved = await organizeDocs({ ...request, source: { ...url, text } });
+  const prompt = reply.mock.calls[0]![3];
+  expect(prompt).toContain(text.slice(0, 32000));
+  expect(prompt).not.toContain("excluded");
+  expect(prompt).not.toContain(url.url);
+  expect(saved.partial).toBe(true);
+  const content = store.saveMarkdown.mock.calls[0]![2].content;
+  expect(content).toContain("Excerpt · [" + url.url + "](<" + url.url + ">)");
+  expect(content).not.toContain("正文");
+});
+
 it("preserves local source text without sending its absolute path or treating it as rendered Markdown", async () => {
   const text = "Original note\n~~~\n![example](https://example.org/img)";
   const readLocalFile = vi.fn().mockResolvedValue({ name: "notes.md", text });

@@ -110,6 +110,7 @@
     "./chat/unread": "./chat/unread.ts",
     "./clis": "./clis/index.ts",
     "./tools": "./tools/index.ts",
+    "./tools/apps": "./tools/apps.ts",
     "./zotero/collection-path": "./zotero/collection-path.ts",
     "./zotero": "./zotero/index.ts",
     "./apps": "./apps/index.ts",

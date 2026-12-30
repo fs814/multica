@@ -25,6 +25,7 @@ On Desktop, link `~/sourcecode/Settings/markdown` in this workspace. **My Docs**
 
 - **Organize Docs** uses file paths and the selected agent to build `Topics.md`. It skips generated pages and the `passwd` directory. An index is marked partial if it exceeds 2,000 files, 2,000 directories or the 220,000-character entry budget.
 - Enter a website URL or a path relative to the linked folder, or click **Add local file** to choose a text or Markdown file up to 1 MiB. Desktop also accepts absolute paths and `~/` paths and asks before reading a file outside your linked folders. Press Enter or click **Organize into Docs** to send the text or URL to your agent in a new chat and save a note with its source.
+- If a site requires sign-in or human verification, open it in your browser and paste the article text below the URL. The agent uses the first 32,000 characters of that text without fetching the page. The note keeps the original link.
 
 Desktop files notes in the local topics defined by `.multica-docs.json`. Unclassified notes go to `inbox/`. The agent receives up to 32,000 characters of text or the website URL. Imported local notes retain the source text, and website notes include the original URL. The generated note must fit within 1 MiB. Successful saves refresh `README.md` and `catalog/`. Click the saved path to open the note. Desktop never commits or pushes these files.
 

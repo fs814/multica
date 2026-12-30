@@ -29,6 +29,8 @@ describe("spaceForPath", () => {
     [ws.usage(), "team"],
     [ws.clis(), "clis"],
     [ws.tools(), "tools"],
+    [ws.servers(), "servers"],
+    [ws.github(), "github"],
     [ws.web(), "web"],
     [ws.zotero(), "zotero"],
     [ws.apps(), "team"],

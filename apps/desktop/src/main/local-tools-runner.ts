@@ -91,34 +91,45 @@ export class LocalToolsRunner {
     if (typeof path !== "string" || !path || path.includes("\\") || path.includes("\0") || path.split("/").some((part) => !part || part === "." || part === "..") || isAbsolute(path)) {
       throw new Error("Invalid script path");
     }
+    return this.startRun(path, () => this.prepareScript(path));
+  }
+
+  protected async prepareScript(path: string) {
+    const root = await realpath(this.root);
+    const script = await realpath(resolve(root, path));
+    if (!contained(root, script) || !supportedScript(script, this.platform) || !(await stat(script)).isFile()) throw new Error("Script is outside the Tools directory or unsupported");
+    // Require catalog membership, including its symlink and directory rules.
+    if (!(await this.catalog()).scripts.some((entry) => entry.path === path)) throw new Error("Script is not in the Tools catalog");
+    const handle = await open(script, "r");
+    let firstLine: string;
+    try {
+      const buffer = Buffer.alloc(1024);
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+      firstLine = buffer.subarray(0, bytesRead).toString("utf8").split(/\r?\n/)[0] ?? "";
+    } finally { await handle.close(); }
+    return { ...scriptCommand(this.platform, script, firstLine), cwd: dirname(script) };
+  }
+
+  protected async startRun(path: string, prepare: () => Promise<{
+    command: string; args: string[]; cwd: string; env?: NodeJS.ProcessEnv;
+  }>, label?: string): Promise<ToolRun> {
+    if (this.closing) throw new Error("Tools is shutting down");
     const existing = [...this.active.values()].find((entry) => entry.run.path === path);
     if (existing) return { ...existing.run };
     if (this.starting.has(path)) throw new Error("Script is already starting");
     if (this.active.size + this.starting.size >= CONCURRENCY_LIMIT) throw new Error("Too many scripts are running");
     this.starting.add(path);
     try {
-      const root = await realpath(this.root);
-      const script = await realpath(resolve(root, path));
-      if (!contained(root, script) || !supportedScript(script, this.platform) || !(await stat(script)).isFile()) throw new Error("Script is outside the Tools directory or unsupported");
-      // Require catalog membership, including its symlink and directory rules.
-      if (!(await this.catalog()).scripts.some((entry) => entry.path === path)) throw new Error("Script is not in the Tools catalog");
-      const handle = await open(script, "r");
-      let firstLine: string;
-      try {
-        const buffer = Buffer.alloc(1024);
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-        firstLine = buffer.subarray(0, bytesRead).toString("utf8").split(/\r?\n/)[0] ?? "";
-      } finally { await handle.close(); }
-      const command = scriptCommand(this.platform, script, firstLine);
+      const command = await prepare();
       const run: ToolRun = {
-        id: randomUUID(), path, status: "running", startedAt: new Date().toISOString(),
+        id: randomUUID(), path, label, status: "running", startedAt: new Date().toISOString(),
         finishedAt: null, exitCode: null, pid: null, output: "", truncated: false,
       };
       if (this.closing) throw new Error("Tools is shutting down");
       const child = spawn(command.command, command.args, {
-        cwd: dirname(script), env: process.env, shell: false,
+        cwd: command.cwd, env: command.env ?? process.env, shell: false,
         detached: this.platform !== "win32", windowsHide: true,
-        windowsVerbatimArguments: this.platform === "win32" && extname(script).toLowerCase() !== ".ps1",
+        windowsVerbatimArguments: this.platform === "win32" && command.command === "cmd.exe",
         stdio: ["ignore", "pipe", "pipe"],
       });
       run.pid = child.pid ?? null;

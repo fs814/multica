@@ -36,7 +36,7 @@ describe("Zotero native boundary", () => {
     const webContents = { mainFrame: {} };
     setupLocalZotero(() => ({ webContents }) as BrowserWindow);
     expect([...mocks.handlers.keys()].sort()).toEqual([
-      "local-zotero:attachments", "local-zotero:authorize", "local-zotero:collections", "local-zotero:ensure-collection", "local-zotero:import",
+      "local-zotero:article", "local-zotero:attachments", "local-zotero:authorize", "local-zotero:collections", "local-zotero:ensure-collection", "local-zotero:feeds", "local-zotero:import",
       "local-zotero:list", "local-zotero:open-pdf", "local-zotero:organize", "local-zotero:preview", "local-zotero:rename", "local-zotero:reveal", "local-zotero:status", "local-zotero:trash",
     ]);
     for (const handler of mocks.handlers.values()) {

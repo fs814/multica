@@ -188,7 +188,7 @@ function AppPhases({ app, runs, selected, blocked, start, select }: {
   </div>;
 }
 
-function RunStatus({ status }: { status?: ToolRun["status"] }) {
+export function RunStatus({ status }: { status?: ToolRun["status"] }) {
   const { t } = useT("tools");
   const label = status === "running" ? t(($) => $.running) : status === "succeeded" ? t(($) => $.succeeded) : status === "failed" ? t(($) => $.failed) : status === "stopped" ? t(($) => $.stopped) : t(($) => $.idle);
   return <span className={`shrink-0 text-caption ${status === "failed" ? "text-destructive" : status === "running" ? "text-brand" : "text-muted-foreground"}`}>{label}</span>;

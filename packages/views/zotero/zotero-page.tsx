@@ -17,6 +17,7 @@ import { Input } from "@multica/ui/components/ui/input";
 import { ChevronDown, Eye, FolderOpen, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "@multica/ui/icons";
 import { chatKeys } from "@multica/core/chat/queries";
 import { SegmentedToggle } from "../common/segmented-toggle";
+import { ZoteroFeedsView } from "./zotero-feeds-view";
 import { ZoteroLibraryView } from "./zotero-library-view";
 import { ZoteroOrganizer } from "./zotero-organizer";
 import { useT } from "../i18n";
@@ -47,7 +48,7 @@ const TRASH_CONCURRENCY = 4;
 
 function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
   const { t } = useT("zotero");
-  const [mode, setMode] = useState<"organize" | "library">("organize");
+  const [mode, setMode] = useState<"organize" | "library" | "feeds">("organize");
   const client = useQueryClient();
   const [filter, setFilter] = useState<ZoteroFileFilter>({ source: "all", kind: "all", search: "", hideImported: false });
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -242,8 +243,9 @@ function LocalZotero({ bridge }: { bridge: LocalZoteroBridge }) {
 
   const switcher = <div className={`flex pt-4 ${PAGE_GUTTER}`}>
     <SegmentedToggle value={mode} onChange={setMode}
-      options={[["organize", t($ => $.organize_mode)], ["library", t($ => $.library_mode)]]} />
+      options={[["organize", t($ => $.organize_mode)], ["library", t($ => $.library_mode)], ["feeds", t($ => $.feeds_mode)]]} />
   </div>;
+  if (mode === "feeds") return <>{switcher}<ZoteroFeedsView bridge={bridge} /></>;
   if (mode === "library") return <>{switcher}<ZoteroLibraryView bridge={bridge} /></>;
 
   return <>{switcher}<div className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 ${PAGE_GUTTER}`}>

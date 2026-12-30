@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAgentRuntimeBound } from "@multica/core/agents";
 import { useAuthStore } from "@multica/core/auth";
 import { chatKeys } from "@multica/core/chat/queries";
-import { docTreeOptions, organizeDocs, parseDocLocation, useDocSidebarStore, type OrganizerSource } from "@multica/core/docs";
+import { DocsOrganizerError, docTreeOptions, organizeDocs, parseDocLocation, useDocSidebarStore, type OrganizerSource } from "@multica/core/docs";
 import { docFile, DOC_MAX_BYTES, type DocFolderBridge, type LinkedDocFolder } from "@multica/core/docs/linked-folders";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { getCurrentWsId } from "@multica/core/platform";
@@ -13,6 +13,7 @@ import { canAssignAgentToIssue } from "@multica/core/permissions";
 import { agentListOptions, memberListOptions } from "@multica/core/workspace/queries";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
+import { Textarea } from "@multica/ui/components/ui/textarea";
 import { ChevronDown, Folder, Loader2 } from "@multica/ui/icons";
 import { AgentPicker } from "../../chat/components/new-chat-button";
 import { useT } from "../../i18n";
@@ -50,6 +51,7 @@ export function DocsOrganizer({ workspace, bridge, opened, current, navigate }: 
   const folder = opened ?? home;
   const docs = useQuery(docTreeOptions(workspace)).data?.docs ?? [];
   const [location, setLocation] = useState<string>();
+  const [pageText, setPageText] = useState("");
   const filePicker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const request = useRef<AbortController | null>(null);
@@ -61,12 +63,13 @@ export function DocsOrganizer({ workspace, bridge, opened, current, navigate }: 
       return organizeDocs({ workspace, agentId: agent.id, source, store: bridge, folder, signal: request.current.signal });
     },
     onSuccess: (saved, source) => {
-      if (source.type !== "index") { setLocation(""); setFile(undefined); }
+      if (source.type !== "index") { setLocation(""); setFile(undefined); setPageText(""); }
       void client.invalidateQueries({ queryKey: ["linked-folder-page", workspace, saved.folderId] });
     },
     onSettled: () => { void client.invalidateQueries({ queryKey: chatKeys.sessions(workspace) }); },
   });
   const busy = run.isPending;
+  const failure = run.error instanceof DocsOrganizerError ? run.error.reason : "failed";
   const disabled = busy || !agent || !home;
   const input = location ?? current?.path ?? "";
   const path = input.trim();
@@ -97,18 +100,19 @@ export function DocsOrganizer({ workspace, bridge, opened, current, navigate }: 
     </div>
     <form className="flex flex-wrap items-center gap-2" onSubmit={event => {
       event.preventDefault();
-      if (!disabled && source) run.mutate(source);
+      if (!disabled && source) run.mutate(source.type === "url" ? { ...source, text: pageText } : source);
     }}>
       <Input type="text" value={input} maxLength={4096} className="min-w-0 flex-1 basis-56"
         aria-label={t($ => $.organizer.source)} placeholder={t($ => $.organizer.source)}
         autoComplete="off" spellCheck={false} disabled={busy}
-        onChange={e => { setLocation(e.target.value); setFile(undefined); run.reset(); }} />
+        onChange={e => { setLocation(e.target.value); setFile(undefined); setPageText(""); run.reset(); }} />
       <input hidden ref={filePicker} type="file" accept=".md,.mdx,.markdown,.txt,.rst,.org,.adoc,.asciidoc"
         disabled={busy} onChange={e => {
           const picked = e.target.files?.[0];
           e.target.value = "";
           if (!picked) return;
           setFile(picked);
+          setPageText("");
           setLocation(picked.name);
           run.reset();
         }} />
@@ -116,11 +120,14 @@ export function DocsOrganizer({ workspace, bridge, opened, current, navigate }: 
         <Folder />{t($ => $.organizer.file)}
       </Button>
       <Button type="submit" size="sm" variant="outline" disabled={disabled || !source}>{t($ => $.organizer.add)}</Button>
+      {source?.type === "url" && <Textarea className="max-h-48 basis-full animate-in fade-in duration-150 ease-ui-out motion-reduce:animate-none"
+        aria-label={t($ => $.organizer.pageText)} placeholder={t($ => $.organizer.pageText)}
+        disabled={busy} value={pageText} onChange={e => { setPageText(e.target.value); run.reset(); }} />}
     </form>
     {path && !source && <p className="text-caption text-muted-foreground">{t($ => $.organizer.invalid)}</p>}
     <p className="text-caption text-muted-foreground">{t($ => $.organizer.hint)}</p>
     {busy ? <p role="status" className="flex items-center gap-2 text-body"><Loader2 className="size-4 animate-spin" />{t($ => $.organizer.pending)}</p>
-      : (run.isError && run.error.name !== "AbortError") || agents.isError || members.isError || base.isError ? <p role="alert" className="text-body text-destructive">{t($ => $.organizer.failed)}</p>
+      : (run.isError && run.error.name !== "AbortError") || agents.isError || members.isError || base.isError ? <p role="alert" className="text-body text-destructive">{t($ => $.organizer[failure])}</p>
       : run.data ? <p role="status" className="text-body wrap-anywhere">{t($ => $.organizer.saved)}{" "}
         <button className="text-brand hover:underline" onClick={() => run.data && navigate(run.data.folderId, run.data.filename)}>{run.data.filename}</button>
         {run.data.partial && " · " + t($ => $.organizer.partial)}</p>

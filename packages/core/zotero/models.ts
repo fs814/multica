@@ -1,3 +1,4 @@
+import { decodeHTML } from "entities/decode";
 import { z } from "zod";
 import { parseWithFallback } from "../api/schema";
 
@@ -47,6 +48,33 @@ export const zoteroStatusSchema = z.object({
   message: z.string().default(""),
 });
 
+const feedCatalogSchema = z.object({
+  feeds: z.array(z.object({ id: z.number(), name: z.string() })),
+  articles: z.array(z.object({
+    id: z.string(), feedId: z.number(), title: z.string(), authors: z.string(),
+    date: z.string(), unread: z.boolean(),
+    url: z.string().transform(value => {
+      if (!URL.canParse(value)) return "";
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
+    }),
+  })),
+});
+export type ZoteroFeedCatalog = z.infer<typeof feedCatalogSchema>;
+export type ZoteroFeedArticle = ZoteroFeedCatalog["articles"][number];
+
+export function parseFeedCatalog(value: unknown) {
+  return parse<ZoteroFeedCatalog>(value, feedCatalogSchema, "local-zotero:feeds");
+}
+
+// Feed HTML is untrusted. Return plain text for React, never HTML or embedded media.
+export function feedText(value: unknown) {
+  const text = z.string().parse(value);
+  return decodeHTML(text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<(?:br|\/(?:p|li|div|h[1-6]|blockquote|tr))\b[^>]*>/gi, "\n")
+    .replace(/<\/?[a-z][^<>]*>/gi, "")).replace(/\r/g, "").replace(/\n[ \t]*\n+/g, "\n\n").trim();
+}
+
 const zoteroAttachmentSchema = z.object({
   key: z.string().regex(/^[A-Z0-9]{8}$/),
   filename: z.string(),
@@ -81,6 +109,8 @@ export interface LocalZoteroBridge {
   list(): Promise<unknown>;
   /** Read-only access to My Library. Only an attachment key goes back to main. */
   attachments(): Promise<unknown>;
+  feeds(): Promise<unknown>;
+  article(id: string): Promise<unknown>;
   openPdf(key: string): Promise<unknown>;
   status(): Promise<unknown>;
   /** Ask Zotero for a local API write key; resolves when the user answers Zotero's dialog. */

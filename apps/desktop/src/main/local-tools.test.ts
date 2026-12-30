@@ -13,6 +13,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("./local-tools-runner", () => ({
   LocalToolsRunner: class {
+    root = "/source/Settings/macbuild";
     catalog = mocks.catalog;
     run = mocks.run;
     stopAll = mocks.stopAll;
@@ -37,7 +38,8 @@ describe("Tools native boundary", () => {
   });
   it("waits for local processes to stop before quitting", async () => {
     let finish!: () => void;
-    mocks.stopAll.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const stopping = new Promise<void>((resolve) => { finish = resolve; });
+    mocks.stopAll.mockReturnValue(stopping);
     setupLocalTools(() => null);
     const beforeQuit = mocks.on.mock.calls.find(([event]) => event === "before-quit")![1] as (event: { preventDefault(): void }) => void;
     const event = { preventDefault: vi.fn() };
